@@ -9,14 +9,14 @@
 :root{
   --text:"App Text","Segoe UI",Tahoma,sans-serif;--title:"App Title","App Text",serif;--eng:"App English",Georgia,serif;}
 /* الألوان. كل مجموعة تغيّر الألوان فقط. */
+/* الكلاسيكي هو الأصل، ويتبع وضع الجهاز: فاتح أو داكن. */
 :root,[data-skin=classic]{--green:#1f423b;--green2:#2d574e;--on:#f4f1e8;--on2:#bfd0c8;--rep:#c79a9f;--strip:#1f423b;
   --bg:#eceae2;--paper:#fcfbf7;--ink:#22302c;--soft:#5d6b65;--line:#d9d6ca;--act:#1f423b;--onact:#fff;--mark:#e6dcb8;--wine:#8a3b46;--tint:#e1e7e0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root,[data-skin=classic]{--green:#152d28;--green2:#23453d;--on:#f4f1e8;--on2:#bfd0c8;--rep:#c79a9f;--strip:#152d28;--bg:#101a18;--paper:#1a2724;--ink:#e9e8df;--soft:#a3b2ab;--line:#30413c;--act:#a9cbbd;--onact:#10221d;--mark:#56502f;--wine:#e09aa3;--tint:#243631;color-scheme:dark}}
 [data-skin=soft]{--green:#efc9d0;--green2:#f8e2e4;--on:#4d2239;--on2:#74405a;--rep:#c9718c;--strip:#8c3f63;
   --bg:#fbf3ee;--paper:#fffdfb;--ink:#41263a;--soft:#7a5a6b;--line:#eedcda;--act:#8c3f63;--onact:#fff;--mark:#fbdcc6;--wine:#b03060;--tint:#f5e3e6;color-scheme:light}
-[data-skin=energy]{--green:#ff7a59;--green2:#ffa185;--on:#2c1009;--on2:#4a1c10;--rep:#ffe066;--strip:#0a5c63;
-  --bg:#fff6e6;--paper:#fffefa;--ink:#1d2f33;--soft:#52656a;--line:#f0dfc4;--act:#0a5c63;--onact:#fff;--mark:#ffd84a;--wine:#c0245a;--tint:#d3eeea;color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]):not([data-skin]){--green:#152d28;--green2:#23453d;--on:#f4f1e8;--on2:#bfd0c8;--rep:#c79a9f;--strip:#152d28;--bg:#101a18;--paper:#1a2724;--ink:#e9e8df;--soft:#a3b2ab;--line:#30413c;--act:#a9cbbd;--onact:#10221d;--mark:#56502f;--wine:#e09aa3;--tint:#243631;color-scheme:dark}}
-:root[data-theme=dark]:not([data-skin]),[data-skin=night]{--green:#152d28;--green2:#23453d;--on:#f4f1e8;--on2:#bfd0c8;--rep:#c79a9f;--strip:#152d28;--bg:#101a18;--paper:#1a2724;--ink:#e9e8df;--soft:#a3b2ab;--line:#30413c;--act:#a9cbbd;--onact:#10221d;--mark:#56502f;--wine:#e09aa3;--tint:#243631;color-scheme:dark}
+[data-skin=energy]{--green:#4326e8;--green2:#6a52f5;--on:#fff;--on2:#d9ff4d;--rep:#ff9ad0;--strip:#4326e8;
+  --bg:#f1f0ff;--paper:#fff;--ink:#1b1440;--soft:#5b5580;--line:#dcd9f5;--act:#4326e8;--onact:#fff;--mark:#d9ff4d;--wine:#c8106e;--tint:#e6fb9c;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:17px/1.7 var(--text);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
@@ -82,7 +82,7 @@ label.f{display:grid;gap:4px;font-size:15px;font-weight:600}label.f input,label.
 .tag{font-size:13px;color:var(--soft);white-space:nowrap}.tag.m{color:var(--act);font-weight:600}.tag.l{color:var(--wine)}
 .kind{display:inline-block;font-size:13px;font-weight:600;line-height:1.5;border-radius:6px;padding:2px 9px;background:var(--tint);color:var(--ink)}.kind.rev{background:none;color:var(--wine);box-shadow:inset 0 0 0 1.5px var(--wine)}.kind.upd{background:var(--mark)}.kind.ok{background:var(--act);color:var(--onact)}
 .line{margin-top:4px}.state{display:grid;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
-.skins{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.skins{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .skins button{background:var(--paper);color:var(--ink);padding:0 0 8px;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--line);font-weight:600}
 .skins button[aria-pressed=true]{box-shadow:0 0 0 3px var(--act)}
 .skins i{display:grid;place-items:end center;height:74px;margin-bottom:8px;background:linear-gradient(var(--green) 62%,var(--bg) 0)}
@@ -117,7 +117,7 @@ dialog .face{padding-top:0}
   .tip{width:min(920px,100% - 64px);margin-inline:auto}
   .card{padding:16px 36px 28px}.ex{font-size:21px}.exp{font-size:18px}
   #rows .rows,.rows.terms{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
-  .set .skins{grid-template-columns:repeat(4,1fr);max-width:720px}
+  .set .skins{max-width:520px}
   .quick{grid-template-columns:1fr 1fr;column-gap:40px}
   .pad>.btn,.pad>.two,.set>.btn,.set>.two,.set>.seg,.acts>.btn,.acts>.two{max-width:520px}.acts>*{margin-inline:auto}.acts>.btn{display:block}
   dialog{max-width:560px;margin:auto;border-radius:18px}

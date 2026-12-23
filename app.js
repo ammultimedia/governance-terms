@@ -10,7 +10,7 @@ const count = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : `${n} 
 const nTerms = n => n === 0 ? 'لا توجد مصطلحات' : count(n, 'مصطلح واحد', 'مصطلحان', 'مصطلحات', 'مصطلحاً');
 const nCards = n => count(n, 'بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة');
 
-const SKINS = { classic: 'كلاسيكي', soft: 'ناعم', energy: 'حيوي', night: 'ليلي' };
+const SKINS = { classic: 'كلاسيكي', soft: 'ناعم', energy: 'حيوي' };
 /* حالة المصطلح: من أين جاء وهل يحتاج إلى مراجعة. منفصلة عن التصنيف وعن الحفظ. */
 const KIND = {
   off: ['موثّق', 'له مصدر محدد مذكور في البطاقة.'],
@@ -165,12 +165,10 @@ function listsView() {
   return `<header><h1>قوائمي</h1></header><div class="pad"><ul class="rows">${S.lists.map(l => nav(listOf(l.id))).join('')}</ul><button class="btn" data-a="name">قائمة جديدة</button>
     <h2>قوائم تلقائية</h2><ul class="rows">${Object.keys(AUTO).map(k => nav(listOf(k))).join('')}</ul></div>`;
 }
-/* بلا اختيار: كلاسيكي، أو ليلي إذا كان الجهاز على الوضع الداكن */
-const dark = matchMedia('(prefers-color-scheme:dark)');
-const skin = () => S.skin || (dark.matches ? 'night' : 'classic');
+const skin = () => S.skin || 'classic';
 function paint() {
   const h = document.documentElement;
-  if (S.skin) h.dataset.skin = S.skin; else delete h.dataset.skin;
+  h.dataset.skin = skin();
   $('meta[name=theme-color]').content = getComputedStyle(h).getPropertyValue('--strip').trim();
 }
 const skinsView = () => `<div class="skins">${Object.entries(SKINS).map(([k, v]) => `<button data-a="skin" data-k="${k}" data-skin="${k}" aria-pressed="${skin() === k}"><i aria-hidden="true"><b><u></u><u></u><u></u></b></i>${v}</button>`).join('')}</div>`;
@@ -342,7 +340,7 @@ document.addEventListener('submit', e => {
 });
 /* يوم جديد والتطبيق مفتوح في الخلفية */
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.day?.date !== day() && (!run || run.day) && !$('#sheet').open) { run = null; build(); draw(); } });
-paint(); dark.addEventListener?.('change', () => { paint(); draw(); });
+paint(); matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change', paint);
 build(); draw(1);
 if ('serviceWorker' in navigator && !window.claude && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 navigator.storage?.persist?.().catch(() => { });
