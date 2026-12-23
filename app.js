@@ -59,12 +59,19 @@ const startDay = redo => {
   run = { day: true, ids, i: 0, res: {}, redo }; open = false; undo = null;
 };
 
+/* ---------- التثبيت على الشاشة الرئيسية ---------- */
+const TIP = 'hawkama:tip';
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+let tip = isIOS && !installed && !window.claude;
+try { if (localStorage.getItem(TIP)) tip = false; } catch { }
+
 /* ---------- الرسم ---------- */
 const P = {
   today: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/>', lib: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   lists: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>', set: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   star: '<path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/>', say: '<path d="M4 10v4h3l5 4V6L7 10zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
-  x: '<path d="m6 6 12 12M18 6 6 18"/>', go: '<path d="m14 6-6 6 6 6"/>', back: '<path d="m10 6 6 6-6 6"/>', undo: '<path d="M9 7 5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/>'
+  x: '<path d="m6 6 12 12M18 6 6 18"/>', go: '<path d="m14 6-6 6 6 6"/>', share: '<path d="M12 15V3.5M8 7l4-3.5L16 7M7.5 10.5H6V20h12v-9.5h-1.5"/>', back: '<path d="m10 6 6 6-6 6"/>', undo: '<path d="M9 7 5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/>'
 };
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const star = id => `<button class="star" data-a="fav" data-id="${id}" aria-pressed="${S.fav.includes(id)}" aria-label="المفضلة">${ico('star')}</button>`;
@@ -85,11 +92,16 @@ const expl = t => t.d ? `<p class="exp">${esc(t.d)}</p>` : '';
 const status = id => isM(id) ? '<span class="tag m">محفوظ</span>' : isL(id) ? '<span class="tag l">للتكرار</span>' : '<span class="tag">جديد</span>';
 const more = () => S.batches < MAXB ? TERMS.filter(t => t.b === S.batches + 1).length : 0;
 
+const tipView = () => tip ? `<aside class="tip">${ico('share')}<div><p><b>لحفظ التقدّم، يُضاف التطبيق إلى الشاشة الرئيسية قبل البدء.</b></p><p>زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية»، ثم الفتح من الأيقونة.</p></div><button data-a="tip" aria-label="إخفاء التنبيه">${ico('x')}</button></aside>` : '';
+const installView = () => installed || window.claude ? '' : `<div class="set"><h3>إضافة إلى الشاشة الرئيسية</h3>
+  <p class="soft"><b>آيفون وآيباد:</b> زر المشاركة في Safari (قد يكون داخل زر ⋯)، ثم «إضافة إلى الشاشة الرئيسية».<br><b>أندرويد:</b> قائمة المتصفح ⋮، ثم «إضافة إلى الشاشة الرئيسية».</p>
+  <p class="soft">على آيفون وآيباد، تقدّم الأيقونة منفصل عن تقدّم المتصفح. لنقل تقدّم سابق: تصدير من المتصفح، ثم استعادة داخل الأيقونة.</p></div>`;
+
 function cardView() {
   const id = run.ids[run.i], t = get(id), first = S.front;
   const bar = run.ids.length > 30 ? '' : `<div class="bar" aria-hidden="true">${run.ids.map((x, i) => `<i class="${run.res[x] || (i === run.i ? 'now' : '')}"></i>`).join('')}</div>`;
   return `<div class="today"><header><div class="top"><div><h1>${esc(run.title || (run.redo ? 'تكرار اليوم' : 'مصطلحات اليوم'))}</h1></div>
-    ${run.day ? '' : `<button data-a="quit" aria-label="إغلاق">${ico('x')}</button>`}</div><p>${run.i + 1} من ${run.ids.length}</p>${bar}</header>
+    ${run.day ? '' : `<button data-a="quit" aria-label="إغلاق">${ico('x')}</button>`}</div><p>${run.i + 1} من ${run.ids.length}</p>${bar}</header>${tipView()}
   <section class="card"><div class="top">${status(id)}<span class="top">${undo ? `<button data-a="undo" aria-label="تراجع عن آخر إجابة">${ico('undo')}</button>` : ''}${star(id)}</span></div>
     <div class="spread"><div class="leaf"><div class="face">${first === 'en' ? en(t) + say(t) : ar(t)}</div>${first === 'en' ? sentence(t) : ''}</div>
     <div class="leaf ${open ? 'reveal' : 'shut'}">${open ? `<div class="face">${first === 'en' ? ar(t, 'sec') : en(t, 'sec') + say(t)}</div>${first === 'en' ? '' : sentence(t)}${expl(t)}${source(t)}` : '<p class="soft">المعنى مخفي</p>'}</div></div></section>
@@ -142,7 +154,7 @@ const setView = () => `<header><h1>الإعدادات</h1></header><div class="p
   <div class="set"><h3>وجه البطاقة</h3>${seg('front', [['en', 'الإنجليزي أولاً'], ['ar', 'العربي أولاً']])}</div>
   <div class="set"><label class="f">مصدر بطاقات اليوم<select id="src"><option value="all">كل المصطلحات</option><option value="fav" ${S.src === 'fav' ? 'selected' : ''}>المفضلة</option>${S.lists.map(l => `<option value="${l.id}" ${S.src === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label></div>
   <div class="set"><h3>إضافة مصطلحات</h3>${more() ? `<button class="btn" data-a="batch">إضافة ${more()} مصطلحاً جديداً</button>` : ''}<div class="two"><button class="btn alt" data-a="add">إضافة مصطلح</button><button class="btn alt" data-a="imp">استيراد Excel</button></div></div>
-  <div class="set"><h3>نسخة احتياطية</h3><p class="soft">التقدّم والقوائم محفوظة في هذا الجهاز فقط. النسخة الاحتياطية تنقلها إلى جهاز آخر.</p><div class="two"><button class="btn alt" data-a="exp">تصدير</button><button class="btn alt" data-a="res">استعادة</button></div></div>
+  ${installView()}<div class="set"><h3>نسخة احتياطية</h3><p class="soft">التقدّم والقوائم محفوظة في هذا الجهاز فقط. النسخة الاحتياطية تنقلها إلى جهاز آخر.</p><div class="two"><button class="btn alt" data-a="exp">تصدير</button><button class="btn alt" data-a="res">استعادة</button></div></div>
   <div class="set"><h3>المصادر</h3><ul class="rows">${Object.values(SOURCES).map(s => `<li><a class="row" style="color:inherit;text-decoration:none" href="${s.url}" target="_blank" rel="noopener"><bdi>${s.name}</bdi><span>${s.by}</span></a></li>`).join('')}</ul>
   <p class="soft">الشروح مبسّطة لغرض التعلّم وليست نصاً نظامياً. لائحة هيئة السوق المالية موجّهة أساساً للشركات المدرجة، وتُستخدم هنا مرجعاً للمصطلحات. عند العمل الرسمي يُرجع إلى النص الأصلي ولوائح الشركة.</p></div>
   <button class="btn bad" data-a="reset">مسح كل البيانات</button></div>`;
@@ -215,6 +227,7 @@ const rebuild = () => { build(true); if (run?.day) run = null; };
 /* ---------- الأوامر ---------- */
 const A = {
   tab(b) { tab = b.dataset.k; run = null; page = null; draw(1); },
+  tip() { tip = false; try { localStorage.setItem(TIP, '1'); } catch { } draw(); },
   open() { open = true; draw(); },
   ans(b) {
     const id = run.ids[run.i], r = b.dataset.r;

@@ -54,6 +54,7 @@ mark{background:var(--mark);color:inherit;font-weight:600;border-radius:3px;padd
 .spread{margin:auto 0}.leaf .ex{margin-bottom:12px}.shut{display:none}.leaf.reveal .face{padding-top:4px}
 .acts{padding:14px 16px 16px}.acts:not(.pad){position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 14px)}
 .reveal{animation:up .22s ease-out}@keyframes up{from{opacity:0;transform:translateY(8px)}}
+.tip{display:flex;gap:12px;align-items:flex-start;margin:0 16px 12px;padding:12px 14px;border-radius:12px;background:var(--mark);color:var(--ink);font-size:15px;line-height:1.6}.tip>svg{margin-top:2px}.tip>div{flex:1}.tip button{padding:0;min-width:44px;margin:-8px 0 0 -8px;display:grid;place-items:center}
 .star{color:var(--soft)}.star[aria-pressed=true]{color:var(--wine)}.star[aria-pressed=true] svg{fill:currentColor}
 .done{margin:auto 0;text-align:center;display:grid;gap:8px;padding:16px 0}
 .done b{font:600 64px/1 var(--eng);color:var(--act)}
@@ -99,6 +100,7 @@ dialog .face{padding-top:0}
   .find{grid-template-columns:1fr 220px}.find .chips{grid-column:1/-1;grid-row:2;margin:0;padding-inline:0}
   .card,.acts{width:min(920px,100% - 64px);margin-inline:auto}.acts{padding-inline:0}.acts.pad{padding:16px 0 24px}
   .today header{padding-inline:max(32px,calc(50% - 460px))}
+  .tip{width:min(920px,100% - 64px);margin-inline:auto}
   .card{padding:16px 36px 28px}.ex{font-size:21px}.exp{font-size:18px}
   #rows .rows,.rows.terms{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
   .quick{grid-template-columns:1fr 1fr;column-gap:40px}
