@@ -10,8 +10,17 @@ const count = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : `${n} 
 const nTerms = n => n === 0 ? 'لا توجد مصطلحات' : count(n, 'مصطلح واحد', 'مصطلحان', 'مصطلحات', 'مصطلحاً');
 const nCards = n => count(n, 'بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة');
 
+/* حالة المصطلح: من أين جاء وهل يحتاج إلى مراجعة. منفصلة عن التصنيف وعن الحفظ. */
+const KIND = {
+  off: ['موثّق', 'له مصدر محدد مذكور في البطاقة.'],
+  gen: ['عام', 'مصطلح إداري شائع، دون مصدر رسمي محدد.'],
+  upd: ['محدّث', 'تغيّر اسمه، والاسم الظاهر هو الأحدث.'],
+  rev: ['يحتاج مراجعة', 'يُفضّل التأكد منه قبل استخدامه رسمياً.'],
+  ok: ['تمت مراجعته', 'راجعه مستخدم التطبيق واعتمده.']
+};
+
 /* ---------- البيانات ---------- */
-const fresh = () => ({ v: 1, n: 5, front: 'en', src: 'all', batches: 1, st: {}, fav: [], custom: [], day: null, lists: [{ id: 'meeting', name: 'قبل الاجتماع', ids: [] }] });
+const fresh = () => ({ v: 1, n: 5, front: 'en', src: 'all', batches: 1, st: {}, mark: {}, fav: [], custom: [], day: null, lists: [{ id: 'meeting', name: 'قبل الاجتماع', ids: [] }] });
 function clean(o) {
   if (!o || typeof o !== 'object' || o.v !== 1) return null;
   const f = fresh(), strs = a => Array.isArray(a) ? [...new Set(a.filter(x => typeof x === 'string'))] : [];
@@ -20,6 +29,7 @@ function clean(o) {
   if (Array.isArray(o.custom)) f.custom = o.custom.filter(t => t && t.en && t.ar && /^[\w-]+$/.test(t.id)).map(t => ({ id: t.id, c: 'mine', en: String(t.en), ar: String(t.ar), ex: String(t.ex || ''), d: String(t.d || ''), s: '', a: String(t.a || '') }));
   if (Array.isArray(o.lists)) f.lists = o.lists.filter(l => l && /^[\w-]+$/.test(l.id)).map(l => ({ id: l.id, name: String(l.name || 'قائمة'), ids: strs(l.ids) }));
   for (const [id, x] of Object.entries(o.st || {})) if (x && (x.s === 'm' || x.s === 'l')) f.st[id] = x.s === 'm' ? { s: 'm', k: Math.min(2, Math.max(0, x.k | 0)), due: String(x.due) } : { s: 'l' };
+  for (const [id, k] of Object.entries(o.mark || {})) if (Object.hasOwn(KIND, k)) f.mark[id] = k;
   if (o.day && Array.isArray(o.day.ids)) f.day = { date: String(o.day.date), ids: strs(o.day.ids), ans: { ...o.day.ans }, extra: Math.max(0, o.day.extra | 0) };
   return f;
 }
@@ -32,6 +42,7 @@ const terms = () => [...S.custom, ...TERMS.filter(shown)];
 const get = id => S.custom.find(t => t.id === id) || TERMS.find(t => t.id === id && shown(t));
 const known = ids => ids.filter(get);
 const isM = id => S.st[id]?.s === 'm', isL = id => S.st[id]?.s === 'l';
+const kind = t => S.mark[t.id] || (t.rv ? 'rev' : t.old ? 'upd' : t.c === 'mine' ? (t.a ? 'off' : 'rev') : t.s ? 'off' : 'gen');
 const pool = () => { const l = S.lists.find(x => x.id === S.src); return S.src === 'fav' ? known(S.fav) : S.src === 'gov' ? terms().filter(t => GOV.includes(t.c)).map(t => t.id) : S.src === 'up' ? terms().filter(t => t.u).map(t => t.id) : l ? known(l.ids) : terms().map(t => t.id); };
 
 /* مجموعة اليوم: المكررة أولاً، ثم مراجعة المحفوظة المستحقة (بحد ثلث العدد)، ثم الجديدة */
@@ -53,7 +64,7 @@ function answer(id, r) {
 
 /* ---------- الحالة المؤقتة ---------- */
 let tab = 'today', run = null, open = false, undo = null, page = null;
-const lib = { q: '', f: 'all', c: '' };
+const lib = { q: '', f: 'all', c: '', k: '' };
 const startDay = redo => {
   build();
   const ids = S.day.ids.filter(id => redo ? S.day.ans[id] === 'r' : !S.day.ans[id]);
@@ -87,9 +98,11 @@ function source(t) {
   const s = SOURCES[t.s], iso = s && /^[A-Z]/.test(s.name) ? `<bdi>${s.name}</bdi>` : s?.name;
   return (s ? `<p class="src">المصدر: <a href="${s.url}" target="_blank" rel="noopener">${iso}</a>، ${t.a}` : t.a ? `<p class="src">المصدر: ${esc(t.a)}` : '<p class="src">') + (t.n ? '<br>الترجمة العربية شائعة، وليست من نص سعودي رسمي.' : '') + '</p>';
 }
+const badge = t => `<span class="kind ${kind(t)}">${KIND[kind(t)][0]}</span>`;
+const why = t => { const k = kind(t); return k === 'rev' ? t.rv || (t.c === 'mine' ? 'أُضيف دون مصدر. ' : '') + KIND.rev[1] : KIND[k][1]; };
 const en = (t, c = '') => `<p class="en ${c}" lang="en">${esc(t.en)}</p>`, ar = (t, c = '') => `<p class="ar ${c}">${esc(t.ar)}</p>`;
 const say = t => 'speechSynthesis' in window ? `<button class="say" data-a="say" data-id="${t.id}" aria-label="نطق المصطلح بالإنجليزية">${ico('say')}</button>` : '';
-const expl = t => (t.d ? `<p class="exp">${esc(t.d)}</p>` : '') + (t.alt ? `<p class="src">يُسمّى أيضاً: <bdi>${t.alt.split('، ').map(esc).join('</bdi>، <bdi>')}</bdi></p>` : '');
+const expl = t => (t.d ? `<p class="exp">${esc(t.d)}</p>` : '') + (t.old ? `<p class="src">الاسم السابق: <bdi>${t.old.split('، ').map(esc).join('</bdi>، <bdi>')}</bdi>${t.when ? ` (تغيّر في ${t.when})` : ''}</p>` : '') + (t.alt ? `<p class="src">يُسمّى أيضاً: <bdi>${t.alt.split('، ').map(esc).join('</bdi>، <bdi>')}</bdi></p>` : '');
 const status = id => isM(id) ? '<span class="tag m">محفوظ</span>' : isL(id) ? '<span class="tag l">للتكرار</span>' : '<span class="tag">جديد</span>';
 const more = () => S.batches < MAXB ? TERMS.filter(t => t.b === S.batches + 1 && !t.u).length : 0;
 
@@ -105,7 +118,7 @@ function cardView() {
     ${run.day ? '' : `<button data-a="quit" aria-label="إغلاق">${ico('x')}</button>`}</div><p>${run.i + 1} من ${run.ids.length}</p>${bar}</header>${tipView()}
   <section class="card"><div class="top">${status(id)}<span class="top">${undo ? `<button data-a="undo" aria-label="تراجع عن آخر إجابة">${ico('undo')}</button>` : ''}${star(id)}</span></div>
     <div class="spread"><div class="leaf"><div class="face">${first === 'en' ? en(t) + say(t) : ar(t)}</div>${first === 'en' ? sentence(t) : ''}</div>
-    <div class="leaf ${open ? 'reveal' : 'shut'}">${open ? `<div class="face">${first === 'en' ? ar(t, 'sec') : en(t, 'sec') + say(t)}</div>${first === 'en' ? '' : sentence(t)}${expl(t)}${source(t)}` : '<p class="soft">المعنى مخفي</p>'}</div></div></section>
+    <div class="leaf ${open ? 'reveal' : 'shut'}">${open ? `<div class="face">${first === 'en' ? ar(t, 'sec') : en(t, 'sec') + say(t)}</div>${first === 'en' ? '' : sentence(t)}${expl(t)}${source(t)}<p class="src">${badge(t)}${kind(t) === 'rev' ? ' ' + esc(why(t)) : ''}</p>` : '<p class="soft">المعنى مخفي</p>'}</div></div></section>
   <div class="acts">${open ? `<div class="two"><button class="btn alt" data-a="ans" data-r="r">كرّرها عليّ</button><button class="btn" data-a="ans" data-r="m">حفظته</button></div>` : `<button class="btn" data-a="open">إظهار المعنى</button>`}</div></div>`;
 }
 function doneView() {
@@ -121,20 +134,21 @@ function doneView() {
   return `<div class="today"><header><h1>مصطلحات اليوم</h1><p>${none ? '' : 'انتهت بطاقات اليوم'}</p></header><section class="card"><div class="done"><b>${m}</b><h2>${full ? 'اكتمل حفظ كل المصطلحات' : `محفوظ من أصل ${all.length}`}</h2><div class="meter"><i style="width:${m / all.length * 100}%"></i></div><p class="soft">${msg}</p></div></section>
     <div class="acts pad">${r ? '<button class="btn" data-a="redo">مراجعة المكررة الآن</button>' : ''}${left ? `<button class="btn ${r ? 'alt' : ''}" data-a="extra">${S.n} بطاقات إضافية</button>`.replace('15 بطاقات', '15 بطاقة') : ''}${!left && S.src === 'all' && more() ? `<button class="btn ${r ? 'alt' : ''}" data-a="batch">إضافة ${more()} مصطلحاً جديداً</button>` : ''}</div></div>`;
 }
-const li = t => `<li><button class="row" data-a="term" data-id="${t.id}"><span lang="en">${esc(t.en)}</span><span>${esc(t.ar)}</span></button>${status(t.id)}${star(t.id)}</li>`;
+const li = t => `<li><button class="row" data-a="term" data-id="${t.id}"><span lang="en">${esc(t.en)}</span><span>${esc(t.ar)}</span>${['rev', 'upd', 'ok'].includes(kind(t)) ? `<span class="line">${badge(t)}</span>` : ''}</button>${status(t.id)}${star(t.id)}</li>`;
 const fold = s => s.toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
-const match = (t, q) => !q || fold(t.en + ' ' + t.ar + ' ' + t.d + ' ' + (t.alt || '')).includes(fold(q.trim()));
+const match = (t, q) => !q || fold(t.en + ' ' + t.ar + ' ' + t.d + ' ' + (t.alt || '') + ' ' + (t.old || '')).includes(fold(q.trim()));
 const FILT = { all: ['الكل', () => 1], new: ['جديدة', id => !S.st[id]], l: ['للتكرار', isL], m: ['محفوظة', isM], fav: ['المفضلة', id => S.fav.includes(id)] };
 function libRows() {
-  const r = terms().filter(t => FILT[lib.f][1](t.id) && (!lib.c || t.c === lib.c) && match(t, lib.q));
+  const r = terms().filter(t => FILT[lib.f][1](t.id) && (!lib.c || t.c === lib.c) && (!lib.k || kind(t) === lib.k) && match(t, lib.q));
   return r.length ? `<p class="soft">${nTerms(r.length)}</p><ul class="rows">${r.map(li).join('')}</ul>` : '<p class="empty">لا توجد نتائج. جرّب كلمة أخرى أو تصنيفاً آخر.</p>';
 }
 const libView = () => `<header><div class="top"><h1>المكتبة</h1></div></header><div class="find"><input type="search" id="q" value="${esc(lib.q)}" placeholder="بحث بالعربي أو الإنجليزي" aria-label="بحث">
   <div class="chips">${Object.entries(FILT).map(([k, f]) => `<button data-a="filt" data-k="${k}" aria-pressed="${lib.f === k}">${f[0]}</button>`).join('')}</div>
-  <select id="cat" aria-label="التصنيف"><option value="">كل التصنيفات</option>${Object.entries(CATS).filter(([k]) => k !== 'mine' || S.custom.length).map(([k, v]) => `<option value="${k}" ${lib.c === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+  <select id="cat" aria-label="التصنيف"><option value="">كل التصنيفات</option>${Object.entries(CATS).filter(([k]) => k !== 'mine' || S.custom.length).map(([k, v]) => `<option value="${k}" ${lib.c === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+  <select id="kind" aria-label="حالة المصطلح"><option value="">كل الحالات</option>${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${lib.k === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div>
   <div class="pad"><div id="rows">${libRows()}</div>${more() ? `<button class="btn" data-a="batch">إضافة ${more()} مصطلحاً جديداً</button>` : '<p class="soft">أُضيفت كل المصطلحات الجاهزة. يمكن إضافة غيرها يدوياً أو من Excel.</p>'}
   <div class="two"><button class="btn alt" data-a="add">إضافة مصطلح</button><button class="btn alt" data-a="imp">استيراد Excel</button></div></div>`;
-const AUTO = { up: ['القائمة المجمّعة', () => terms().filter(t => t.u).map(t => t.id)], fav: ['المفضلة', () => known(S.fav)], l: ['للتكرار', () => terms().map(t => t.id).filter(isL)], m: ['المحفوظة', () => terms().map(t => t.id).filter(isM)] };
+const AUTO = { rev: ['تحتاج مراجعة', () => terms().filter(t => kind(t) === 'rev').map(t => t.id)], up: ['القائمة المجمّعة', () => terms().filter(t => t.u).map(t => t.id)], fav: ['المفضلة', () => known(S.fav)], l: ['للتكرار', () => terms().map(t => t.id).filter(isL)], m: ['المحفوظة', () => terms().map(t => t.id).filter(isM)] };
 const listOf = k => AUTO[k] ? { id: k, name: AUTO[k][0], ids: AUTO[k][1](), auto: 1 } : (l => l && { ...l, ids: known(l.ids) })(S.lists.find(l => l.id === k));
 const nav = l => `<li><button class="row nav" data-a="list" data-id="${l.id}">${esc(l.name)}<span>${l.ids.length}</span>${ico('go')}</button></li>`;
 function listsView() {
@@ -169,13 +183,15 @@ function draw(top) {
   $('#tabs').innerHTML = [['today', 'اليوم'], ['lib', 'المكتبة'], ['lists', 'قوائمي'], ['set', 'الإعدادات']].map(([k, t]) => `<button data-a="tab" data-k="${k}" ${tab === k ? 'aria-current="page"' : ''}>${ico(k)}${t}</button>`).join('');
 }
 let tt; const toast = s => { const e = $('#toast'); e.textContent = s; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2800); if ($('#sheet').open) $('#sheet').append(e); else document.body.append(e); };
-const sheet = (title, html) => { const d = $('#sheet'); d.innerHTML = `<div class="top"><h2>${title}</h2><button data-a="close" aria-label="إغلاق">${ico('x')}</button></div>${html}`; if (!d.open) d.showModal(); d.scrollTop = 0; };
+const sheet = (title, html) => { const d = $('#sheet'); document.body.append($('#toast')); d.innerHTML = `<div class="top"><h2>${title}</h2><button data-a="close" aria-label="إغلاق">${ico('x')}</button></div>${html}`; if (!d.open) d.showModal(); d.scrollTop = 0; };
 const close = () => { const d = $('#sheet'); document.body.append($('#toast')); if (d.open) d.close(); };
 const ask = (title, text, yes, a) => sheet(title, `<div class="stack"><p>${text}</p><button class="btn bad" data-a="${a}">${yes}</button><button class="btn alt" data-a="close">إلغاء</button></div>`);
 
 function termSheet(id) {
   const t = get(id), m = isM(id);
   sheet(esc(CATS[t.c] || ''), `<div class="face">${en(t)}${say(t)}${ar(t, 'sec')}</div>${sentence(t)}${expl(t)}${source(t)}
+   <div class="state"><p>${badge(t)} <span class="soft">${esc(why(t))}</span></p>${kind(t) === 'rev' ? `<button class="btn alt" data-a="okd" data-id="${id}">تمت مراجعته</button>` : ''}
+    <label class="f">تغيير الحالة<select data-kind="${id}">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${kind(t) === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></label></div>
    <div class="stack" style="margin-top:18px"><div class="two"><button class="btn ${m ? 'alt' : ''}" data-a="mark" data-id="${id}" data-r="${m ? 'r' : 'm'}">${m ? 'إعادة للتكرار' : 'حفظته'}</button><button class="btn alt" data-a="fav2" data-id="${id}">${S.fav.includes(id) ? 'إزالة من المفضلة' : 'إلى المفضلة'}</button></div>
    ${S.lists.length ? `<div><h3>القوائم</h3>${S.lists.map(l => `<label class="pick"><input type="checkbox" data-in="${l.id}" data-id="${id}" ${l.ids.includes(id) ? 'checked' : ''}>${esc(l.name)}</label>`).join('')}</div>` : ''}
    ${t.c === 'mine' ? `<div class="two"><button class="btn alt" data-a="add" data-id="${id}">تعديل</button><button class="btn bad" data-a="del" data-id="${id}">حذف</button></div>` : ''}</div>`);
@@ -193,7 +209,7 @@ const pickN = () => nTerms(known(S.lists.find(x => x.id === page.id).ids).length
 let pend = null;
 const norm = s => s.trim().toLowerCase().replace(/\s+/g, ' ');
 /* كل صيغ الاسم لفحص التكرار: مع الاختصار وبدونه، والاختصار وحده، والأسماء الأخرى */
-const names = t => { const n = norm(t.en), m = n.match(/^(.*?)\s*\((.+)\)$/); return [n, ...(m ? [m[1], m[2]] : []), ...(t.alt || '').split('، ').map(norm)].filter(Boolean); };
+const names = t => { const n = norm(t.en), m = n.match(/^(.*?)\s*\((.+)\)$/); return [n, ...(m ? [m[1], m[2]] : []), ...((t.alt || '') + '، ' + (t.old || '')).split('، ').map(norm)].filter(Boolean); };
 const impSheet = (msg = '') => sheet('استيراد Excel', `<div class="stack"><p>تنزيل القالب، ثم تعبئته، ثم رفعه هنا. يكفي المصطلح بالإنجليزي والعربي، والبقية اختيارية.</p>${msg ? `<p class="tag l" style="white-space:normal;font-size:15px" role="alert">${msg}</p>` : ''}
    <button class="btn alt" data-a="tpl">تنزيل القالب</button><button class="btn" data-a="file">اختيار ملف</button><p class="soft">الصيغ المقبولة: Excel ‏(xlsx) و CSV. تُحفظ المصطلحات في هذا الجهاز.</p></div>`);
 function chooseFile(accept, fn) { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => i.files[0] && fn(i.files[0]); i.click(); }
@@ -227,6 +243,8 @@ async function onRestore(f) {
 }
 const rebuild = () => { build(true); if (run?.day) run = null; };
 
+const setKind = (id, k) => { delete S.mark[id]; if (kind(get(id)) !== k) S.mark[id] = k; save(); draw(); const y = $('#sheet').scrollTop; termSheet(id); $('#sheet').scrollTop = y; toast(`الحالة: ${KIND[k][0]}`); };
+
 /* ---------- الأوامر ---------- */
 const A = {
   tab(b) { tab = b.dataset.k; run = null; page = null; draw(1); },
@@ -250,12 +268,13 @@ const A = {
   fav2(b) { A.fav(b); termSheet(b.dataset.id); },
   say(b) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(get(b.dataset.id).en.replace(/\(.*?\)/g, '')); u.lang = 'en-US'; u.rate = .9; speechSynthesis.speak(u); } catch { } },
   term(b) { termSheet(b.dataset.id); },
+  okd(b) { setKind(b.dataset.id, 'ok'); },
   mark(b) { const id = b.dataset.id; answer(id, b.dataset.r); if (S.day?.ans[id]) S.day.ans[id] = b.dataset.r; save(); draw(); termSheet(id); },
   filt(b) { lib.f = b.dataset.k; draw(); },
   batch() { const n = more(); S.batches++; build(true); if (run?.day) run = null; save(); draw(1); toast(`أُضيف ${n} مصطلحاً جديداً`); },
   add(b) { formSheet(b.dataset.id); },
   del(b) { pend = b.dataset.id; ask('حذف المصطلح', 'سيُحذف المصطلح من المكتبة والقوائم.', 'حذف', 'delok'); },
-  delok() { S.custom = S.custom.filter(t => t.id !== pend); delete S.st[pend]; S.fav = S.fav.filter(x => x !== pend); S.lists.forEach(l => l.ids = l.ids.filter(x => x !== pend)); save(); close(); draw(); },
+  delok() { S.custom = S.custom.filter(t => t.id !== pend); delete S.st[pend]; delete S.mark[pend]; S.fav = S.fav.filter(x => x !== pend); S.lists.forEach(l => l.ids = l.ids.filter(x => x !== pend)); save(); close(); draw(); },
   close,
   list(b) { page = { id: b.dataset.id }; draw(1); },
   up() { if (page.quick) page.quick = 0; else page = null; draw(1); },
@@ -291,6 +310,8 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'cat') { lib.c = t.value; $('#rows').innerHTML = libRows(); }
+  if (t.id === 'kind') { lib.k = t.value; $('#rows').innerHTML = libRows(); }
+  if (t.dataset.kind) setKind(t.dataset.kind, t.value);
   if (t.id === 'src') { S.src = t.value; if (S.day) S.day.extra = 0; build(true); save(); }
   if (t.dataset.in) { const l = S.lists.find(x => x.id === t.dataset.in), id = t.dataset.id; l.ids = t.checked ? [...l.ids, id] : l.ids.filter(x => x !== id); if (S.src === l.id) build(true); save(); if ($('#pn')) $('#pn').textContent = pickN(); draw(); }
 });
