@@ -27,11 +27,12 @@ let S = fresh(), stored = true;
 try { S = clean(JSON.parse(localStorage.getItem(KEY))) || S; } catch { }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); stored = true; } catch { stored = false; } }
 
-const terms = () => [...S.custom, ...TERMS.filter(t => t.b <= S.batches)];
-const get = id => S.custom.find(t => t.id === id) || TERMS.find(t => t.id === id && t.b <= S.batches);
+const shown = t => t.u || t.b <= S.batches;
+const terms = () => [...S.custom, ...TERMS.filter(shown)];
+const get = id => S.custom.find(t => t.id === id) || TERMS.find(t => t.id === id && shown(t));
 const known = ids => ids.filter(get);
 const isM = id => S.st[id]?.s === 'm', isL = id => S.st[id]?.s === 'l';
-const pool = () => { const l = S.lists.find(x => x.id === S.src); return S.src === 'fav' ? known(S.fav) : l ? known(l.ids) : terms().map(t => t.id); };
+const pool = () => { const l = S.lists.find(x => x.id === S.src); return S.src === 'fav' ? known(S.fav) : S.src === 'gov' ? terms().filter(t => GOV.includes(t.c)).map(t => t.id) : S.src === 'up' ? terms().filter(t => t.u).map(t => t.id) : l ? known(l.ids) : terms().map(t => t.id); };
 
 /* مجموعة اليوم: المكررة أولاً، ثم مراجعة المحفوظة المستحقة (بحد ثلث العدد)، ثم الجديدة */
 function build(force) {
@@ -88,9 +89,9 @@ function source(t) {
 }
 const en = (t, c = '') => `<p class="en ${c}" lang="en">${esc(t.en)}</p>`, ar = (t, c = '') => `<p class="ar ${c}">${esc(t.ar)}</p>`;
 const say = t => 'speechSynthesis' in window ? `<button class="say" data-a="say" data-id="${t.id}" aria-label="نطق المصطلح بالإنجليزية">${ico('say')}</button>` : '';
-const expl = t => t.d ? `<p class="exp">${esc(t.d)}</p>` : '';
+const expl = t => (t.d ? `<p class="exp">${esc(t.d)}</p>` : '') + (t.alt ? `<p class="src">يُسمّى أيضاً: <bdi>${t.alt.split('، ').map(esc).join('</bdi>، <bdi>')}</bdi></p>` : '');
 const status = id => isM(id) ? '<span class="tag m">محفوظ</span>' : isL(id) ? '<span class="tag l">للتكرار</span>' : '<span class="tag">جديد</span>';
-const more = () => S.batches < MAXB ? TERMS.filter(t => t.b === S.batches + 1).length : 0;
+const more = () => S.batches < MAXB ? TERMS.filter(t => t.b === S.batches + 1 && !t.u).length : 0;
 
 const tipView = () => tip ? `<aside class="tip">${ico('share')}<div><p><b>لحفظ التقدّم، يُضاف التطبيق إلى الشاشة الرئيسية قبل البدء.</b></p><p>زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية»، ثم الفتح من الأيقونة.</p></div><button data-a="tip" aria-label="إخفاء التنبيه">${ico('x')}</button></aside>` : '';
 const installView = () => installed || window.claude ? '' : `<div class="set"><h3>إضافة إلى الشاشة الرئيسية</h3>
@@ -122,7 +123,7 @@ function doneView() {
 }
 const li = t => `<li><button class="row" data-a="term" data-id="${t.id}"><span lang="en">${esc(t.en)}</span><span>${esc(t.ar)}</span></button>${status(t.id)}${star(t.id)}</li>`;
 const fold = s => s.toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
-const match = (t, q) => !q || fold(t.en + ' ' + t.ar + ' ' + t.d).includes(fold(q.trim()));
+const match = (t, q) => !q || fold(t.en + ' ' + t.ar + ' ' + t.d + ' ' + (t.alt || '')).includes(fold(q.trim()));
 const FILT = { all: ['الكل', () => 1], new: ['جديدة', id => !S.st[id]], l: ['للتكرار', isL], m: ['محفوظة', isM], fav: ['المفضلة', id => S.fav.includes(id)] };
 function libRows() {
   const r = terms().filter(t => FILT[lib.f][1](t.id) && (!lib.c || t.c === lib.c) && match(t, lib.q));
@@ -133,7 +134,7 @@ const libView = () => `<header><div class="top"><h1>المكتبة</h1></div></h
   <select id="cat" aria-label="التصنيف"><option value="">كل التصنيفات</option>${Object.entries(CATS).filter(([k]) => k !== 'mine' || S.custom.length).map(([k, v]) => `<option value="${k}" ${lib.c === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
   <div class="pad"><div id="rows">${libRows()}</div>${more() ? `<button class="btn" data-a="batch">إضافة ${more()} مصطلحاً جديداً</button>` : '<p class="soft">أُضيفت كل المصطلحات الجاهزة. يمكن إضافة غيرها يدوياً أو من Excel.</p>'}
   <div class="two"><button class="btn alt" data-a="add">إضافة مصطلح</button><button class="btn alt" data-a="imp">استيراد Excel</button></div></div>`;
-const AUTO = { fav: ['المفضلة', () => known(S.fav)], l: ['للتكرار', () => terms().map(t => t.id).filter(isL)], m: ['المحفوظة', () => terms().map(t => t.id).filter(isM)] };
+const AUTO = { up: ['القائمة المجمّعة', () => terms().filter(t => t.u).map(t => t.id)], fav: ['المفضلة', () => known(S.fav)], l: ['للتكرار', () => terms().map(t => t.id).filter(isL)], m: ['المحفوظة', () => terms().map(t => t.id).filter(isM)] };
 const listOf = k => AUTO[k] ? { id: k, name: AUTO[k][0], ids: AUTO[k][1](), auto: 1 } : (l => l && { ...l, ids: known(l.ids) })(S.lists.find(l => l.id === k));
 const nav = l => `<li><button class="row nav" data-a="list" data-id="${l.id}">${esc(l.name)}<span>${l.ids.length}</span>${ico('go')}</button></li>`;
 function listsView() {
@@ -152,7 +153,7 @@ const seg = (k, o) => `<div class="seg">${o.map(([v, t]) => `<button data-a="opt
 const setView = () => `<header><h1>الإعدادات</h1></header><div class="pad">${stored ? '' : '<p class="tag l">تعذّر الحفظ في هذا المتصفح. لن يُحفظ التقدّم بعد الإغلاق.</p>'}
   <div class="set"><h3>عدد المصطلحات كل يوم</h3>${seg('n', [[5, 5], [10, 10], [15, 15]])}</div>
   <div class="set"><h3>وجه البطاقة</h3>${seg('front', [['en', 'الإنجليزي أولاً'], ['ar', 'العربي أولاً']])}</div>
-  <div class="set"><label class="f">مصدر بطاقات اليوم<select id="src"><option value="all">كل المصطلحات</option><option value="fav" ${S.src === 'fav' ? 'selected' : ''}>المفضلة</option>${S.lists.map(l => `<option value="${l.id}" ${S.src === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label></div>
+  <div class="set"><label class="f">مصدر بطاقات اليوم<select id="src"><option value="all">كل المصطلحات</option><option value="gov" ${S.src === 'gov' ? 'selected' : ''}>مصطلحات الحوكمة فقط</option><option value="up" ${S.src === 'up' ? 'selected' : ''}>القائمة المجمّعة</option><option value="fav" ${S.src === 'fav' ? 'selected' : ''}>المفضلة</option>${S.lists.map(l => `<option value="${l.id}" ${S.src === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label></div>
   <div class="set"><h3>إضافة مصطلحات</h3>${more() ? `<button class="btn" data-a="batch">إضافة ${more()} مصطلحاً جديداً</button>` : ''}<div class="two"><button class="btn alt" data-a="add">إضافة مصطلح</button><button class="btn alt" data-a="imp">استيراد Excel</button></div></div>
   ${installView()}<div class="set"><h3>نسخة احتياطية</h3><p class="soft">التقدّم والقوائم محفوظة في هذا الجهاز فقط. النسخة الاحتياطية تنقلها إلى جهاز آخر.</p><div class="two"><button class="btn alt" data-a="exp">تصدير</button><button class="btn alt" data-a="res">استعادة</button></div></div>
   <div class="set"><h3>المصادر</h3><ul class="rows">${Object.values(SOURCES).map(s => `<li><a class="row" style="color:inherit;text-decoration:none" href="${s.url}" target="_blank" rel="noopener"><bdi>${s.name}</bdi><span>${s.by}</span></a></li>`).join('')}</ul>
@@ -191,13 +192,15 @@ const pickN = () => nTerms(known(S.lists.find(x => x.id === page.id).ids).length
 
 let pend = null;
 const norm = s => s.trim().toLowerCase().replace(/\s+/g, ' ');
+/* كل صيغ الاسم لفحص التكرار: مع الاختصار وبدونه، والاختصار وحده، والأسماء الأخرى */
+const names = t => { const n = norm(t.en), m = n.match(/^(.*?)\s*\((.+)\)$/); return [n, ...(m ? [m[1], m[2]] : []), ...(t.alt || '').split('، ').map(norm)].filter(Boolean); };
 const impSheet = (msg = '') => sheet('استيراد Excel', `<div class="stack"><p>تنزيل القالب، ثم تعبئته، ثم رفعه هنا. يكفي المصطلح بالإنجليزي والعربي، والبقية اختيارية.</p>${msg ? `<p class="tag l" style="white-space:normal;font-size:15px" role="alert">${msg}</p>` : ''}
    <button class="btn alt" data-a="tpl">تنزيل القالب</button><button class="btn" data-a="file">اختيار ملف</button><p class="soft">الصيغ المقبولة: Excel ‏(xlsx) و CSV. تُحفظ المصطلحات في هذا الجهاز.</p></div>`);
 function chooseFile(accept, fn) { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => i.files[0] && fn(i.files[0]); i.click(); }
 async function onImport(f) {
   try {
-    const { items, skipped } = await Importer.read(f), have = new Set([...TERMS.filter(t => t.b <= S.batches), ...S.custom].map(t => norm(t.en))), add = []; let dup = 0;
-    for (const o of items) { const k = norm(o.en); if (have.has(k)) dup++; else { have.add(k); add.push(o); } }
+    const { items, skipped } = await Importer.read(f), have = new Set(terms().flatMap(names)), add = []; let dup = 0;
+    for (const o of items) { const k = names(o); if (k.some(x => have.has(x))) dup++; else { k.forEach(x => have.add(x)); add.push(o); } }
     if (!add.length) return impSheet(items.length ? 'كل المصطلحات في الملف موجودة في التطبيق.' : 'لم أجد مصطلحات مكتملة في الملف.');
     pend = add;
     sheet('مراجعة قبل الإضافة', `<div class="stack"><p>جاهز للإضافة: ${nTerms(add.length)}.${dup ? `<br>مكرر ولن يُضاف: ${dup}.` : ''}${skipped ? `<br>ناقص ولن يُضاف: ${skipped}.` : ''}</p>
@@ -296,7 +299,7 @@ document.addEventListener('submit', e => {
   if (f.id === 'lf') { if (!o.name) return; const l = S.lists.find(x => x.id === f.dataset.id); if (l) l.name = o.name; else { const id = 'l' + uid(); S.lists.push({ id, name: o.name, ids: [] }); page = { id }; } }
   if (f.id === 'tf') {
     if (!o.en || !o.ar) return; const id = f.dataset.id;
-    if (terms().some(t => t.id !== id && norm(t.en) === norm(o.en))) return toast('هذا المصطلح موجود في المكتبة.');
+    if (terms().some(t => t.id !== id && names(t).some(x => names(o).includes(x)))) return toast('هذا المصطلح موجود في المكتبة.');
     if (id) Object.assign(S.custom.find(t => t.id === id), o); else { S.custom.push({ id: 'u' + uid(), c: 'mine', s: '', ...o }); if (!run) build(true); }
     toast('تم الحفظ');
   }
