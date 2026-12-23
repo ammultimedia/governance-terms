@@ -9,8 +9,10 @@
 :root{
   --text:"App Text","Segoe UI",Tahoma,sans-serif;--title:"App Title","App Text",serif;--eng:"App English",Georgia,serif;}
 /* الألوان. كل مجموعة تغيّر الألوان فقط. */
-/* الكلاسيكي ثابت، ولا يتبع الوضع النهاري أو الليلي. */
-:root,[data-skin=classic]{--green:#152d28;--green2:#23453d;--on:#f4f1e8;--on2:#bfd0c8;--rep:#c79a9f;--strip:#152d28;--bg:#101a18;--paper:#1a2724;--ink:#e9e8df;--soft:#a3b2ab;--line:#30413c;--act:#a9cbbd;--onact:#10221d;--mark:#56502f;--wine:#e09aa3;--tint:#243631;color-scheme:dark}
+/* لكل ثيم نسخة نهارية، ونسخة ليلية تنتهي بـ -night */
+:root,[data-skin=classic-night]{--green:#152d28;--green2:#23453d;--on:#f4f1e8;--on2:#bfd0c8;--rep:#c79a9f;--strip:#152d28;--bg:#101a18;--paper:#1a2724;--ink:#e9e8df;--soft:#a3b2ab;--line:#30413c;--act:#a9cbbd;--onact:#10221d;--mark:#56502f;--wine:#e09aa3;--tint:#243631;color-scheme:dark}
+[data-skin=classic]{--green:#2b5a4e;--green2:#3a6a5d;--on:#fbf5e8;--on2:#d3e3da;--rep:#e0a9ab;--strip:#2b5a4e;
+  --bg:#ebe1cd;--paper:#fbf5e9;--ink:#2a2b22;--soft:#665e4b;--line:#ddd0b7;--act:#2b5a4e;--onact:#fff;--mark:#ebd197;--wine:#8a3b46;--tint:#e2d8bf;color-scheme:light}
 [data-skin=soft]{--green:#efc9d0;--green2:#f8e2e4;--on:#4d2239;--on2:#74405a;--rep:#c9718c;--strip:#8c3f63;
   --bg:#fbf3ee;--paper:#fffdfb;--ink:#41263a;--soft:#7a5a6b;--line:#eedcda;--act:#8c3f63;--onact:#fff;--mark:#fbdcc6;--wine:#b03060;--tint:#f5e3e6;color-scheme:light}
 [data-skin=energy]{--green:#4326e8;--green2:#6a52f5;--on:#fff;--on2:#d9ff4d;--rep:#ff9ad0;--strip:#4326e8;
@@ -45,6 +47,7 @@ header p{color:var(--on2);font-size:15px}
 .today header{background:none;padding-bottom:12px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .top button{color:inherit;padding:0;min-width:44px;display:grid;place-items:center}
+.top .hue{display:flex;align-items:center;gap:6px;padding:0 14px 0 16px;border-radius:22px;background:var(--green2);color:var(--on);font-size:15px;font-weight:600}.hue svg{width:20px;height:20px}
 .bar{display:flex;gap:4px;margin-top:10px}.bar i{flex:1;height:5px;border-radius:3px;background:var(--green2)}.bar i.m{background:var(--on)}.bar i.r{background:var(--rep)}.bar i.now{background:var(--on2)}
 .card{flex:1;margin:4px 16px 0;background:var(--paper);border-radius:6px 14px 14px 6px;box-shadow:0 1px 0 var(--line),0 10px 28px #0d1d1929;position:relative;padding:16px 24px 22px;display:flex;flex-direction:column}
 .card::before{content:"";position:absolute;left:9px;top:0;bottom:0;width:1px;background:var(--line)}

@@ -112,7 +112,7 @@ const installView = () => installed || window.claude ? '' : `<div class="set"><h
   <p class="soft"><b>آيفون وآيباد:</b> زر المشاركة في Safari (قد يكون داخل زر ⋯)، ثم «إضافة إلى الشاشة الرئيسية».<br><b>أندرويد:</b> قائمة المتصفح ⋮، ثم «إضافة إلى الشاشة الرئيسية».</p>
   <p class="soft">على آيفون وآيباد، تقدّم الأيقونة منفصل عن تقدّم المتصفح. لنقل تقدّم سابق: تصدير من المتصفح، ثم استعادة داخل الأيقونة.</p></div>`;
 
-const palette = `<button data-a="skins" aria-label="تغيير الألوان">${ico('drop')}</button>`;
+const palette = `<button class="hue" data-a="skins" aria-label="تغيير الألوان">${ico('drop')}الألوان</button>`;
 function cardView() {
   const id = run.ids[run.i], t = get(id), first = S.front;
   const bar = run.ids.length > 30 ? '' : `<div class="bar" aria-hidden="true">${run.ids.map((x, i) => `<i class="${run.res[x] || (i === run.i ? 'now' : '')}"></i>`).join('')}</div>`;
@@ -121,7 +121,7 @@ function cardView() {
   <section class="card"><div class="top">${status(id)}<span class="top">${undo ? `<button data-a="undo" aria-label="تراجع عن آخر إجابة">${ico('undo')}</button>` : ''}${star(id)}</span></div>
     <div class="spread"><div class="leaf"><div class="face">${first === 'en' ? en(t) + say(t) : ar(t)}</div>${first === 'en' ? sentence(t) : ''}</div>
     <div class="leaf ${open ? 'reveal' : 'shut'}">${open ? `<div class="face">${first === 'en' ? ar(t, 'sec') : en(t, 'sec') + say(t)}</div>${first === 'en' ? '' : sentence(t)}${expl(t)}${source(t)}<p class="src">${badge(t)}${kind(t) === 'rev' ? ' ' + esc(why(t)) : ''}</p>` : '<p class="soft">المعنى مخفي</p>'}</div></div></section>
-  <div class="acts">${open ? `<div class="two"><button class="btn alt" data-a="ans" data-r="r">كرّرها</button><button class="btn" data-a="ans" data-r="m">حفظته</button></div>` : `<button class="btn" data-a="open">إظهار المعنى</button>`}</div></div>`;
+  <div class="acts">${open ? `<div class="two"><button class="btn alt" data-a="ans" data-r="r">أكرّرها</button><button class="btn" data-a="ans" data-r="m">حفظتها</button></div>` : `<button class="btn" data-a="open">إظهار المعنى</button>`}</div></div>`;
 }
 function doneView() {
   if (!run.day) {
@@ -166,16 +166,16 @@ function listsView() {
     <h2>قوائم تلقائية</h2><ul class="rows">${Object.keys(AUTO).map(k => nav(listOf(k))).join('')}</ul></div>`;
 }
 const skin = () => S.skin || 'classic';
-/* الوضع الليلي للوردي والحيوي فقط. بلا اختيار: يتبع الجهاز. */
+/* نهاري أو ليلي. بلا اختيار: يتبع الجهاز. */
 const night = matchMedia('(prefers-color-scheme:dark)');
-const variant = k => k !== 'classic' && (S.mode ? S.mode === 'night' : night.matches) ? k + '-night' : k;
+const variant = k => (S.mode ? S.mode === 'night' : night.matches) ? k + '-night' : k;
 function paint() {
   const h = document.documentElement;
   h.dataset.skin = variant(skin());
   $('meta[name=theme-color]').content = getComputedStyle(h).getPropertyValue('--strip').trim();
 }
 const skinsView = () => `<div class="skins">${Object.entries(SKINS).map(([k, v]) => `<button data-a="skin" data-k="${k}" data-skin="${variant(k)}" aria-pressed="${skin() === k}"><i aria-hidden="true"><b><u></u><u></u><u></u></b></i>${v}</button>`).join('')}</div>
-  <div class="mode">${skin() === 'classic' ? '<p class="soft">الكلاسيكي ثابت. النهاري والليلي للناعم والحيوي.</p>' : `<div class="seg">${[['day', 'نهاري'], ['night', 'ليلي'], ['', 'تلقائي']].map(([k, v]) => `<button data-a="mode" data-k="${k}" aria-pressed="${S.mode === k}">${v}</button>`).join('')}</div>${S.mode ? '' : '<p class="soft">تلقائي: يتبع وضع الجهاز.</p>'}`}</div>`;
+  <div class="mode"><div class="seg">${[['day', 'نهاري'], ['night', 'ليلي'], ['', 'تلقائي']].map(([k, v]) => `<button data-a="mode" data-k="${k}" aria-pressed="${S.mode === k}">${v}</button>`).join('')}</div>${S.mode ? '' : '<p class="soft">تلقائي: يتبع وضع الجهاز.</p>'}</div>`;
 const seg = (k, o) => `<div class="seg">${o.map(([v, t]) => `<button data-a="opt" data-k="${k}" data-v="${v}" aria-pressed="${String(S[k]) === String(v)}">${t}</button>`).join('')}</div>`;
 const setView = () => `<header><h1>الإعدادات</h1></header><div class="pad">${stored ? '' : '<p class="tag l">تعذّر الحفظ في هذا المتصفح. لن يُحفظ التقدّم بعد الإغلاق.</p>'}
   <div class="set"><h3>الألوان</h3>${skinsView()}</div>
@@ -206,7 +206,7 @@ function termSheet(id) {
   sheet(esc(CATS[t.c] || ''), `<div class="face">${en(t)}${say(t)}${ar(t, 'sec')}</div>${sentence(t)}${expl(t)}${source(t)}
    <div class="state"><p>${badge(t)} <span class="soft">${esc(why(t))}</span></p>${kind(t) === 'rev' ? `<button class="btn alt" data-a="okd" data-id="${id}">تمت مراجعته</button>` : ''}
     <label class="f">تغيير الحالة<select data-kind="${id}">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${kind(t) === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></label></div>
-   <div class="stack" style="margin-top:18px"><div class="two"><button class="btn ${m ? 'alt' : ''}" data-a="mark" data-id="${id}" data-r="${m ? 'r' : 'm'}">${m ? 'إعادة للتكرار' : 'حفظته'}</button><button class="btn alt" data-a="fav2" data-id="${id}">${S.fav.includes(id) ? 'إزالة من المفضلة' : 'إلى المفضلة'}</button></div>
+   <div class="stack" style="margin-top:18px"><div class="two"><button class="btn ${m ? 'alt' : ''}" data-a="mark" data-id="${id}" data-r="${m ? 'r' : 'm'}">${m ? 'إعادة للتكرار' : 'حفظتها'}</button><button class="btn alt" data-a="fav2" data-id="${id}">${S.fav.includes(id) ? 'إزالة من المفضلة' : 'إلى المفضلة'}</button></div>
    ${S.lists.length ? `<div><h3>القوائم</h3>${S.lists.map(l => `<label class="pick"><input type="checkbox" data-in="${l.id}" data-id="${id}" ${l.ids.includes(id) ? 'checked' : ''}>${esc(l.name)}</label>`).join('')}</div>` : ''}
    ${t.c === 'mine' ? `<div class="two"><button class="btn alt" data-a="add" data-id="${id}">تعديل</button><button class="btn bad" data-a="del" data-id="${id}">حذف</button></div>` : ''}</div>`);
 }
