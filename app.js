@@ -10,6 +10,7 @@ const count = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : `${n} 
 const nTerms = n => n === 0 ? 'لا توجد مصطلحات' : count(n, 'مصطلح واحد', 'مصطلحان', 'مصطلحات', 'مصطلحاً');
 const nCards = n => count(n, 'بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة');
 
+const SKINS = { classic: 'كلاسيكي', soft: 'ناعم', energy: 'حيوي', night: 'ليلي' };
 /* حالة المصطلح: من أين جاء وهل يحتاج إلى مراجعة. منفصلة عن التصنيف وعن الحفظ. */
 const KIND = {
   off: ['موثّق', 'له مصدر محدد مذكور في البطاقة.'],
@@ -20,12 +21,12 @@ const KIND = {
 };
 
 /* ---------- البيانات ---------- */
-const fresh = () => ({ v: 1, n: 5, front: 'en', src: 'all', batches: 1, st: {}, mark: {}, fav: [], custom: [], day: null, lists: [{ id: 'meeting', name: 'قبل الاجتماع', ids: [] }] });
+const fresh = () => ({ v: 1, n: 5, front: 'en', src: 'all', skin: '', batches: 1, st: {}, mark: {}, fav: [], custom: [], day: null, lists: [{ id: 'meeting', name: 'قبل الاجتماع', ids: [] }] });
 function clean(o) {
   if (!o || typeof o !== 'object' || o.v !== 1) return null;
   const f = fresh(), strs = a => Array.isArray(a) ? [...new Set(a.filter(x => typeof x === 'string'))] : [];
   f.n = [5, 10, 15].includes(o.n) ? o.n : 5; f.front = o.front === 'ar' ? 'ar' : 'en';
-  f.src = typeof o.src === 'string' ? o.src : 'all'; f.batches = Math.min(MAXB, Math.max(1, o.batches | 0)); f.fav = strs(o.fav);
+  f.skin = Object.hasOwn(SKINS, o.skin) ? o.skin : ''; f.src = typeof o.src === 'string' ? o.src : 'all'; f.batches = Math.min(MAXB, Math.max(1, o.batches | 0)); f.fav = strs(o.fav);
   if (Array.isArray(o.custom)) f.custom = o.custom.filter(t => t && t.en && t.ar && /^[\w-]+$/.test(t.id)).map(t => ({ id: t.id, c: 'mine', en: String(t.en), ar: String(t.ar), ex: String(t.ex || ''), d: String(t.d || ''), s: '', a: String(t.a || '') }));
   if (Array.isArray(o.lists)) f.lists = o.lists.filter(l => l && /^[\w-]+$/.test(l.id)).map(l => ({ id: l.id, name: String(l.name || 'قائمة'), ids: strs(l.ids) }));
   for (const [id, x] of Object.entries(o.st || {})) if (x && (x.s === 'm' || x.s === 'l')) f.st[id] = x.s === 'm' ? { s: 'm', k: Math.min(2, Math.max(0, x.k | 0)), due: String(x.due) } : { s: 'l' };
@@ -83,7 +84,7 @@ const P = {
   today: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/>', lib: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   lists: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>', set: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   star: '<path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/>', say: '<path d="M4 10v4h3l5 4V6L7 10zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
-  x: '<path d="m6 6 12 12M18 6 6 18"/>', go: '<path d="m14 6-6 6 6 6"/>', share: '<path d="M12 15V3.5M8 7l4-3.5L16 7M7.5 10.5H6V20h12v-9.5h-1.5"/>', back: '<path d="m10 6 6 6-6 6"/>', undo: '<path d="M9 7 5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/>'
+  x: '<path d="m6 6 12 12M18 6 6 18"/>', go: '<path d="m14 6-6 6 6 6"/>', drop: '<path d="M12 3.5c3.6 4.2 6 7.2 6 10.2a6 6 0 0 1-12 0c0-3 2.4-6 6-10.2z"/><path d="M9 14a3 3 0 0 0 3 3"/>', share: '<path d="M12 15V3.5M8 7l4-3.5L16 7M7.5 10.5H6V20h12v-9.5h-1.5"/>', back: '<path d="m10 6 6 6-6 6"/>', undo: '<path d="M9 7 5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/>'
 };
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const star = id => `<button class="star" data-a="fav" data-id="${id}" aria-pressed="${S.fav.includes(id)}" aria-label="المفضلة">${ico('star')}</button>`;
@@ -111,11 +112,12 @@ const installView = () => installed || window.claude ? '' : `<div class="set"><h
   <p class="soft"><b>آيفون وآيباد:</b> زر المشاركة في Safari (قد يكون داخل زر ⋯)، ثم «إضافة إلى الشاشة الرئيسية».<br><b>أندرويد:</b> قائمة المتصفح ⋮، ثم «إضافة إلى الشاشة الرئيسية».</p>
   <p class="soft">على آيفون وآيباد، تقدّم الأيقونة منفصل عن تقدّم المتصفح. لنقل تقدّم سابق: تصدير من المتصفح، ثم استعادة داخل الأيقونة.</p></div>`;
 
+const palette = `<button data-a="skins" aria-label="تغيير الألوان">${ico('drop')}</button>`;
 function cardView() {
   const id = run.ids[run.i], t = get(id), first = S.front;
   const bar = run.ids.length > 30 ? '' : `<div class="bar" aria-hidden="true">${run.ids.map((x, i) => `<i class="${run.res[x] || (i === run.i ? 'now' : '')}"></i>`).join('')}</div>`;
   return `<div class="today"><header><div class="top"><div><h1>${esc(run.title || (run.redo ? 'تكرار اليوم' : 'مصطلحات اليوم'))}</h1></div>
-    ${run.day ? '' : `<button data-a="quit" aria-label="إغلاق">${ico('x')}</button>`}</div><p>${run.i + 1} من ${run.ids.length}</p>${bar}</header>${tipView()}
+    ${run.day ? palette : `<button data-a="quit" aria-label="إغلاق">${ico('x')}</button>`}</div><p>${run.i + 1} من ${run.ids.length}</p>${bar}</header>${tipView()}
   <section class="card"><div class="top">${status(id)}<span class="top">${undo ? `<button data-a="undo" aria-label="تراجع عن آخر إجابة">${ico('undo')}</button>` : ''}${star(id)}</span></div>
     <div class="spread"><div class="leaf"><div class="face">${first === 'en' ? en(t) + say(t) : ar(t)}</div>${first === 'en' ? sentence(t) : ''}</div>
     <div class="leaf ${open ? 'reveal' : 'shut'}">${open ? `<div class="face">${first === 'en' ? ar(t, 'sec') : en(t, 'sec') + say(t)}</div>${first === 'en' ? '' : sentence(t)}${expl(t)}${source(t)}<p class="src">${badge(t)}${kind(t) === 'rev' ? ' ' + esc(why(t)) : ''}</p>` : '<p class="soft">المعنى مخفي</p>'}</div></div></section>
@@ -131,7 +133,7 @@ function doneView() {
   const left = pool().some(id => !S.day.ids.includes(id) && (!isM(id) || S.st[id].due <= day())), full = m === all.length;
   const none = !S.day.ids.length;
   const msg = none ? (S.src !== 'all' && !pool().length ? 'القائمة المختارة لليوم فارغة. يمكن إضافة مصطلحات إليها أو تغيير المصدر من الإعدادات.' : 'لا توجد بطاقات مستحقة اليوم.') : r ? `بقي للتكرار: ${nTerms(r)}. ستظهر حتى تُحفظ.` : 'كل بطاقات اليوم محفوظة. ستعود للمراجعة بعد أسبوع.';
-  return `<div class="today"><header><h1>مصطلحات اليوم</h1><p>${none ? '' : 'انتهت بطاقات اليوم'}</p></header><section class="card"><div class="done"><b>${m}</b><h2>${full ? 'اكتمل حفظ كل المصطلحات' : `محفوظ من أصل ${all.length}`}</h2><div class="meter"><i style="width:${m / all.length * 100}%"></i></div><p class="soft">${msg}</p></div></section>
+  return `<div class="today"><header><div class="top"><h1>مصطلحات اليوم</h1>${palette}</div><p>${none ? '' : 'انتهت بطاقات اليوم'}</p></header><section class="card"><div class="done"><b>${m}</b><h2>${full ? 'اكتمل حفظ كل المصطلحات' : `محفوظ من أصل ${all.length}`}</h2><div class="meter"><i style="width:${m / all.length * 100}%"></i></div><p class="soft">${msg}</p></div></section>
     <div class="acts pad">${r ? '<button class="btn" data-a="redo">مراجعة المكررة الآن</button>' : ''}${left ? `<button class="btn ${r ? 'alt' : ''}" data-a="extra">${S.n} بطاقات إضافية</button>`.replace('15 بطاقات', '15 بطاقة') : ''}${!left && S.src === 'all' && more() ? `<button class="btn ${r ? 'alt' : ''}" data-a="batch">إضافة ${more()} مصطلحاً جديداً</button>` : ''}</div></div>`;
 }
 const li = t => `<li><button class="row" data-a="term" data-id="${t.id}"><span lang="en">${esc(t.en)}</span><span>${esc(t.ar)}</span>${['rev', 'upd', 'ok'].includes(kind(t)) ? `<span class="line">${badge(t)}</span>` : ''}</button>${status(t.id)}${star(t.id)}</li>`;
@@ -163,8 +165,18 @@ function listsView() {
   return `<header><h1>قوائمي</h1></header><div class="pad"><ul class="rows">${S.lists.map(l => nav(listOf(l.id))).join('')}</ul><button class="btn" data-a="name">قائمة جديدة</button>
     <h2>قوائم تلقائية</h2><ul class="rows">${Object.keys(AUTO).map(k => nav(listOf(k))).join('')}</ul></div>`;
 }
+/* بلا اختيار: كلاسيكي، أو ليلي إذا كان الجهاز على الوضع الداكن */
+const dark = matchMedia('(prefers-color-scheme:dark)');
+const skin = () => S.skin || (dark.matches ? 'night' : 'classic');
+function paint() {
+  const h = document.documentElement;
+  if (S.skin) h.dataset.skin = S.skin; else delete h.dataset.skin;
+  $('meta[name=theme-color]').content = getComputedStyle(h).getPropertyValue('--strip').trim();
+}
+const skinsView = () => `<div class="skins">${Object.entries(SKINS).map(([k, v]) => `<button data-a="skin" data-k="${k}" data-skin="${k}" aria-pressed="${skin() === k}"><i aria-hidden="true"><b><u></u><u></u><u></u></b></i>${v}</button>`).join('')}</div>`;
 const seg = (k, o) => `<div class="seg">${o.map(([v, t]) => `<button data-a="opt" data-k="${k}" data-v="${v}" aria-pressed="${String(S[k]) === String(v)}">${t}</button>`).join('')}</div>`;
 const setView = () => `<header><h1>الإعدادات</h1></header><div class="pad">${stored ? '' : '<p class="tag l">تعذّر الحفظ في هذا المتصفح. لن يُحفظ التقدّم بعد الإغلاق.</p>'}
+  <div class="set"><h3>الألوان</h3>${skinsView()}</div>
   <div class="set"><h3>عدد المصطلحات كل يوم</h3>${seg('n', [[5, 5], [10, 10], [15, 15]])}</div>
   <div class="set"><h3>وجه البطاقة</h3>${seg('front', [['en', 'الإنجليزي أولاً'], ['ar', 'العربي أولاً']])}</div>
   <div class="set"><label class="f">مصدر بطاقات اليوم<select id="src"><option value="all">كل المصطلحات</option><option value="gov" ${S.src === 'gov' ? 'selected' : ''}>مصطلحات الحوكمة فقط</option><option value="up" ${S.src === 'up' ? 'selected' : ''}>القائمة المجمّعة</option><option value="fav" ${S.src === 'fav' ? 'selected' : ''}>المفضلة</option>${S.lists.map(l => `<option value="${l.id}" ${S.src === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label></div>
@@ -248,6 +260,8 @@ const setKind = (id, k) => { delete S.mark[id]; if (kind(get(id)) !== k) S.mark[
 /* ---------- الأوامر ---------- */
 const A = {
   tab(b) { tab = b.dataset.k; run = null; page = null; draw(1); },
+  skins() { sheet('ألوان التطبيق', skinsView()); },
+  skin(b) { S.skin = b.dataset.k; save(); paint(); draw(); if ($('#sheet').open) A.skins(); },
   tip() { tip = false; try { localStorage.setItem(TIP, '1'); } catch { } draw(); },
   open() { open = true; draw(); },
   ans(b) {
@@ -297,9 +311,9 @@ const A = {
   },
   exp() { saveFile(`governance-backup-${day()}.json`, new Blob([JSON.stringify(S)], { type: 'application/json' })); },
   res() { chooseFile('.json,application/json', onRestore); },
-  resok() { S = pend; pend = null; run = null; page = null; build(); save(); close(); draw(1); toast('تمت الاستعادة'); },
+  resok() { S = pend; pend = null; run = null; page = null; build(); save(); paint(); close(); draw(1); toast('تمت الاستعادة'); },
   reset() { ask('مسح كل البيانات', 'سيُمسح التقدّم والقوائم والمصطلحات المضافة من هذا الجهاز. لا يمكن التراجع.', 'مسح', 'resetok'); },
-  resetok() { S = fresh(); run = null; page = null; save(); close(); draw(1); toast('تم المسح'); }
+  resetok() { S = fresh(); run = null; page = null; save(); paint(); close(); draw(1); toast('تم المسح'); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) A[b.dataset.a](b); else if (e.target === $('#sheet')) close(); });
 document.addEventListener('input', e => {
@@ -328,6 +342,7 @@ document.addEventListener('submit', e => {
 });
 /* يوم جديد والتطبيق مفتوح في الخلفية */
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.day?.date !== day() && (!run || run.day) && !$('#sheet').open) { run = null; build(); draw(); } });
+paint(); dark.addEventListener?.('change', () => { paint(); draw(); });
 build(); draw(1);
 if ('serviceWorker' in navigator && !window.claude && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 navigator.storage?.persist?.().catch(() => { });
