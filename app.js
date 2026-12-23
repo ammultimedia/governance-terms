@@ -121,7 +121,7 @@ function cardView() {
   <section class="card"><div class="top">${status(id)}<span class="top">${undo ? `<button data-a="undo" aria-label="تراجع عن آخر إجابة">${ico('undo')}</button>` : ''}${star(id)}</span></div>
     <div class="spread"><div class="leaf"><div class="face">${first === 'en' ? en(t) + say(t) : ar(t)}</div>${first === 'en' ? sentence(t) : ''}</div>
     <div class="leaf ${open ? 'reveal' : 'shut'}">${open ? `<div class="face">${first === 'en' ? ar(t, 'sec') : en(t, 'sec') + say(t)}</div>${first === 'en' ? '' : sentence(t)}${expl(t)}${source(t)}<p class="src">${badge(t)}${kind(t) === 'rev' ? ' ' + esc(why(t)) : ''}</p>` : '<p class="soft">المعنى مخفي</p>'}</div></div></section>
-  <div class="acts">${open ? `<div class="two"><button class="btn alt" data-a="ans" data-r="r">كرّرها عليّ</button><button class="btn" data-a="ans" data-r="m">حفظته</button></div>` : `<button class="btn" data-a="open">إظهار المعنى</button>`}</div></div>`;
+  <div class="acts">${open ? `<div class="two"><button class="btn alt" data-a="ans" data-r="r">كرّرها</button><button class="btn" data-a="ans" data-r="m">حفظته</button></div>` : `<button class="btn" data-a="open">إظهار المعنى</button>`}</div></div>`;
 }
 function doneView() {
   if (!run.day) {
