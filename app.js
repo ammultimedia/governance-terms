@@ -21,12 +21,12 @@ const KIND = {
 };
 
 /* ---------- البيانات ---------- */
-const fresh = () => ({ v: 1, n: 5, front: 'en', src: 'all', skin: '', batches: 1, st: {}, mark: {}, fav: [], custom: [], day: null, lists: [{ id: 'meeting', name: 'قبل الاجتماع', ids: [] }] });
+const fresh = () => ({ v: 1, n: 5, front: 'en', src: 'all', skin: '', mode: '', batches: 1, st: {}, mark: {}, fav: [], custom: [], day: null, lists: [{ id: 'meeting', name: 'قبل الاجتماع', ids: [] }] });
 function clean(o) {
   if (!o || typeof o !== 'object' || o.v !== 1) return null;
   const f = fresh(), strs = a => Array.isArray(a) ? [...new Set(a.filter(x => typeof x === 'string'))] : [];
   f.n = [5, 10, 15].includes(o.n) ? o.n : 5; f.front = o.front === 'ar' ? 'ar' : 'en';
-  f.skin = Object.hasOwn(SKINS, o.skin) ? o.skin : ''; f.src = typeof o.src === 'string' ? o.src : 'all'; f.batches = Math.min(MAXB, Math.max(1, o.batches | 0)); f.fav = strs(o.fav);
+  f.skin = Object.hasOwn(SKINS, o.skin) ? o.skin : ''; f.mode = o.mode === 'day' || o.mode === 'night' ? o.mode : ''; f.src = typeof o.src === 'string' ? o.src : 'all'; f.batches = Math.min(MAXB, Math.max(1, o.batches | 0)); f.fav = strs(o.fav);
   if (Array.isArray(o.custom)) f.custom = o.custom.filter(t => t && t.en && t.ar && /^[\w-]+$/.test(t.id)).map(t => ({ id: t.id, c: 'mine', en: String(t.en), ar: String(t.ar), ex: String(t.ex || ''), d: String(t.d || ''), s: '', a: String(t.a || '') }));
   if (Array.isArray(o.lists)) f.lists = o.lists.filter(l => l && /^[\w-]+$/.test(l.id)).map(l => ({ id: l.id, name: String(l.name || 'قائمة'), ids: strs(l.ids) }));
   for (const [id, x] of Object.entries(o.st || {})) if (x && (x.s === 'm' || x.s === 'l')) f.st[id] = x.s === 'm' ? { s: 'm', k: Math.min(2, Math.max(0, x.k | 0)), due: String(x.due) } : { s: 'l' };
@@ -166,12 +166,16 @@ function listsView() {
     <h2>قوائم تلقائية</h2><ul class="rows">${Object.keys(AUTO).map(k => nav(listOf(k))).join('')}</ul></div>`;
 }
 const skin = () => S.skin || 'classic';
+/* الوضع الليلي للوردي والحيوي فقط. بلا اختيار: يتبع الجهاز. */
+const night = matchMedia('(prefers-color-scheme:dark)');
+const variant = k => k !== 'classic' && (S.mode ? S.mode === 'night' : night.matches) ? k + '-night' : k;
 function paint() {
   const h = document.documentElement;
-  h.dataset.skin = skin();
+  h.dataset.skin = variant(skin());
   $('meta[name=theme-color]').content = getComputedStyle(h).getPropertyValue('--strip').trim();
 }
-const skinsView = () => `<div class="skins">${Object.entries(SKINS).map(([k, v]) => `<button data-a="skin" data-k="${k}" data-skin="${k}" aria-pressed="${skin() === k}"><i aria-hidden="true"><b><u></u><u></u><u></u></b></i>${v}</button>`).join('')}</div>`;
+const skinsView = () => `<div class="skins">${Object.entries(SKINS).map(([k, v]) => `<button data-a="skin" data-k="${k}" data-skin="${variant(k)}" aria-pressed="${skin() === k}"><i aria-hidden="true"><b><u></u><u></u><u></u></b></i>${v}</button>`).join('')}</div>
+  <div class="mode">${skin() === 'classic' ? '<p class="soft">الكلاسيكي ثابت. النهاري والليلي للناعم والحيوي.</p>' : `<div class="seg">${[['day', 'نهاري'], ['night', 'ليلي'], ['', 'تلقائي']].map(([k, v]) => `<button data-a="mode" data-k="${k}" aria-pressed="${S.mode === k}">${v}</button>`).join('')}</div>${S.mode ? '' : '<p class="soft">تلقائي: يتبع وضع الجهاز.</p>'}`}</div>`;
 const seg = (k, o) => `<div class="seg">${o.map(([v, t]) => `<button data-a="opt" data-k="${k}" data-v="${v}" aria-pressed="${String(S[k]) === String(v)}">${t}</button>`).join('')}</div>`;
 const setView = () => `<header><h1>الإعدادات</h1></header><div class="pad">${stored ? '' : '<p class="tag l">تعذّر الحفظ في هذا المتصفح. لن يُحفظ التقدّم بعد الإغلاق.</p>'}
   <div class="set"><h3>الألوان</h3>${skinsView()}</div>
@@ -260,6 +264,7 @@ const A = {
   tab(b) { tab = b.dataset.k; run = null; page = null; draw(1); },
   skins() { sheet('ألوان التطبيق', skinsView()); },
   skin(b) { S.skin = b.dataset.k; save(); paint(); draw(); if ($('#sheet').open) A.skins(); },
+  mode(b) { S.mode = b.dataset.k; save(); paint(); draw(); if ($('#sheet').open) A.skins(); },
   tip() { tip = false; try { localStorage.setItem(TIP, '1'); } catch { } draw(); },
   open() { open = true; draw(); },
   ans(b) {
@@ -340,7 +345,7 @@ document.addEventListener('submit', e => {
 });
 /* يوم جديد والتطبيق مفتوح في الخلفية */
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.day?.date !== day() && (!run || run.day) && !$('#sheet').open) { run = null; build(); draw(); } });
-paint(); matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change', paint);
+paint(); night.addEventListener?.('change', () => { paint(); draw(); });
 build(); draw(1);
 if ('serviceWorker' in navigator && !window.claude && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 navigator.storage?.persist?.().catch(() => { });
