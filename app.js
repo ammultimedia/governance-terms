@@ -1,6 +1,6 @@
 'use strict';
 {
-const KEY = 'hawkama:v1', GAPS = [7, 30, 90], MAXB = Math.max(...TERMS.map(t => t.b));
+const KEY = 'hawkama:v1', MAXB = Math.max(...TERMS.map(t => t.b));
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -21,7 +21,8 @@ const KIND = {
 };
 
 /* ---------- البيانات ---------- */
-const fresh = () => ({ v: 1, n: 5, front: 'en', src: 'all', skin: '', mode: '', batches: 1, st: {}, mark: {}, fav: [], custom: [], day: null, lists: [{ id: 'meeting', name: 'قبل الاجتماع', ids: [] }] });
+const fresh = () => ({ v: 1, n: 5, front: 'en', src: 'all', skin: '', mode: '', batches: 1, sound: 'on', top: 0, st: {}, mark: {}, fav: [], custom: [], day: null, lists: [{ id: 'meeting', name: 'قبل الاجتماع', ids: [] }] });
+const tens = n => Math.floor(n / 10) * 10;
 function clean(o) {
   if (!o || typeof o !== 'object' || o.v !== 1) return null;
   const f = fresh(), strs = a => Array.isArray(a) ? [...new Set(a.filter(x => typeof x === 'string'))] : [];
@@ -29,9 +30,12 @@ function clean(o) {
   f.skin = Object.hasOwn(SKINS, o.skin) ? o.skin : ''; f.mode = o.mode === 'day' || o.mode === 'night' ? o.mode : ''; f.src = typeof o.src === 'string' ? o.src : 'all'; f.batches = Math.min(MAXB, Math.max(1, o.batches | 0)); f.fav = strs(o.fav);
   if (Array.isArray(o.custom)) f.custom = o.custom.filter(t => t && t.en && t.ar && /^[\w-]+$/.test(t.id)).map(t => ({ id: t.id, c: 'mine', en: String(t.en), ar: String(t.ar), ex: String(t.ex || ''), d: String(t.d || ''), s: '', a: String(t.a || '') }));
   if (Array.isArray(o.lists)) f.lists = o.lists.filter(l => l && /^[\w-]+$/.test(l.id)).map(l => ({ id: l.id, name: String(l.name || 'قائمة'), ids: strs(l.ids) }));
-  for (const [id, x] of Object.entries(o.st || {})) if (x && (x.s === 'm' || x.s === 'l')) f.st[id] = x.s === 'm' ? { s: 'm', k: Math.min(2, Math.max(0, x.k | 0)), due: String(x.due) } : { s: 'l' };
+  for (const [id, x] of Object.entries(o.st || {})) if (x && (x.s === 'm' || x.s === 'l')) f.st[id] = { s: x.s };
   for (const [id, k] of Object.entries(o.mark || {})) if (Object.hasOwn(KIND, k)) f.mark[id] = k;
   if (o.day && Array.isArray(o.day.ids)) f.day = { date: String(o.day.date), ids: strs(o.day.ids), ans: { ...o.day.ans }, extra: Math.max(0, o.day.extra | 0) };
+  f.sound = o.sound === 'off' ? 'off' : 'on';
+  // نسخة سابقة للمكافآت: تبدأ المكافأة من العشرة التالية
+  f.top = Number.isInteger(o.top) && o.top >= 0 ? o.top : tens(Object.values(f.st).filter(x => x.s === 'm').length);
   return f;
 }
 let S = fresh(), stored = true;
@@ -46,21 +50,23 @@ const isM = id => S.st[id]?.s === 'm', isL = id => S.st[id]?.s === 'l';
 const kind = t => S.mark[t.id] || (t.rv ? 'rev' : t.old ? 'upd' : t.c === 'mine' ? (t.a ? 'off' : 'rev') : t.s ? 'off' : 'gen');
 const pool = () => { const l = S.lists.find(x => x.id === S.src); return S.src === 'fav' ? known(S.fav) : S.src === 'gov' ? terms().filter(t => GOV.includes(t.c)).map(t => t.id) : S.src === 'up' ? terms().filter(t => t.u).map(t => t.id) : l ? known(l.ids) : terms().map(t => t.id); };
 
-/* مجموعة اليوم: المكررة أولاً، ثم مراجعة المحفوظة المستحقة (بحد ثلث العدد)، ثم الجديدة */
+/* مجموعة اليوم: المكررة أولاً، ثم الجديدة. المحفوظة لا تعود إلا عند اختبارها. */
 function build(force) {
   const t = day(), old = S.day?.date === t ? S.day : null;
   if (old && !force) { old.ids = known(old.ids); if (old.ids.length) return; }
   const keep = old ? old.ids.filter(id => old.ans[id] && get(id)) : [], extra = old?.extra || 0, need = S.n + extra - keep.length;
-  const p = pool().filter(id => !keep.includes(id)), due = p.filter(id => isM(id) && S.st[id].due <= t), cap = Math.ceil(S.n / 3);
-  const q = [...p.filter(isL), ...due.slice(0, cap), ...p.filter(id => !S.st[id]), ...due.slice(cap)];
+  const p = pool().filter(id => !keep.includes(id)), q = [...p.filter(isL), ...p.filter(id => !S.st[id])];
   S.day = { date: t, ids: [...keep, ...q.slice(0, Math.max(0, need))], ans: old?.ans || {}, extra };
   save();
 }
+const memorised = () => terms().map(t => t.id).filter(isM);
+/* يسجّل الإجابة، ويشغّل المكافأة مرة واحدة عند كل عشرة مصطلحات محفوظة */
 function answer(id, r) {
-  const was = S.st[id], t = day();
-  if (r === 'r') S.st[id] = { s: 'l' };
-  else if (was?.s !== 'm') S.st[id] = { s: 'm', k: 0, due: day(GAPS[0]) };
-  else if (was.due <= t) { const k = Math.min(2, was.k + 1); S.st[id] = { s: 'm', k, due: day(GAPS[k]) }; }
+  S.st[id] = { s: r === 'r' ? 'l' : 'm' };
+  if (S.day?.ans[id]) S.day.ans[id] = r;
+  const n = tens(memorised().length);
+  if (r !== 'm' || n <= S.top) return;
+  S.top = n; close(); Reward.play({ skin: skin(), night: isNight(), sound: S.sound === 'on', count: n });
 }
 
 /* ---------- الحالة المؤقتة ---------- */
@@ -126,15 +132,16 @@ function doneView() {
   if (!run.day) {
     const m = Object.values(run.res).filter(x => x === 'm').length, r = run.ids.filter(x => run.res[x] === 'r');
     return `<div class="today"><header><h1>${esc(run.title)}</h1></header><section class="card"><div class="done"><b>${m}/${run.ids.length}</b><h2>انتهت البطاقات</h2><p class="soft">${r.length ? `للتكرار: ${nTerms(r.length)}` : 'كلها محفوظة.'}</p></div></section>
-      <div class="acts pad">${r.length ? '<button class="btn" data-a="again">تكرار ما لم يُحفظ</button>' : ''}<button class="btn alt" data-a="quit">رجوع إلى القوائم</button></div></div>`;
+      <div class="acts pad">${r.length ? '<button class="btn" data-a="again">تكرار ما لم يُحفظ</button>' : ''}<button class="btn alt" data-a="quit">رجوع</button></div></div>`;
   }
   const all = terms(), m = all.filter(t => isM(t.id)).length, r = S.day.ids.filter(id => S.day.ans[id] === 'r').length;
-  const left = pool().some(id => !S.day.ids.includes(id) && (!isM(id) || S.st[id].due <= day())), full = m === all.length;
+  const left = pool().some(id => !S.day.ids.includes(id) && !isM(id)), full = m === all.length;
   const none = !S.day.ids.length;
-  const msg = none ? (S.src !== 'all' && !pool().length ? 'القائمة المختارة لليوم فارغة. يمكن إضافة مصطلحات إليها أو تغيير المصدر من الإعدادات.' : 'لا توجد بطاقات مستحقة اليوم.') : r ? `بقي للتكرار: ${nTerms(r)}. ستظهر حتى تُحفظ.` : 'كل بطاقات اليوم محفوظة. ستعود للمراجعة بعد أسبوع.';
+  const msg = none ? (S.src !== 'all' && !pool().length ? 'القائمة المختارة لليوم فارغة. يمكن إضافة مصطلحات إليها أو تغيير المصدر من الإعدادات.' : 'كل المصطلحات هنا محفوظة.') : r ? `بقي للتكرار: ${nTerms(r)}. ستظهر حتى تُحفظ.` : 'كل بطاقات اليوم محفوظة. يمكن اختبارها في أي وقت.';
   return `<div class="today"><header><div class="top"><h1>مصطلحات اليوم</h1></div><p>${none ? '' : 'انتهت بطاقات اليوم'}</p></header><section class="card"><div class="done"><b>${m}</b><h2>${full ? 'اكتمل حفظ كل المصطلحات' : `محفوظ من أصل ${all.length}`}</h2><div class="meter"><i style="width:${m / all.length * 100}%"></i></div><p class="soft">${msg}</p></div></section>
-    <div class="acts pad">${r ? '<button class="btn" data-a="redo">مراجعة المكررة الآن</button>' : ''}${left ? `<button class="btn ${r ? 'alt' : ''}" data-a="extra">${S.n} بطاقات إضافية</button>`.replace('15 بطاقات', '15 بطاقة') : ''}${!left && S.src === 'all' && more() ? `<button class="btn ${r ? 'alt' : ''}" data-a="batch">إضافة ${more()} مصطلحاً جديداً</button>` : ''}</div></div>`;
+    <div class="acts pad">${r ? '<button class="btn" data-a="redo">مراجعة المكررة الآن</button>' : ''}${left ? `<button class="btn ${r ? 'alt' : ''}" data-a="extra">${S.n} بطاقات إضافية</button>`.replace('15 بطاقات', '15 بطاقة') : ''}${!left && S.src === 'all' && more() ? `<button class="btn ${r ? 'alt' : ''}" data-a="batch">إضافة ${more()} مصطلحاً جديداً</button>` : ''}${testBtn(r || left ? 'alt' : '')}</div></div>`;
 }
+const testBtn = c => memorised().length ? `<button class="btn ${c}" data-a="test">اختبر المحفوظ (${memorised().length})</button>` : '';
 const li = t => `<li><button class="row" data-a="term" data-id="${t.id}"><span lang="en">${esc(t.en)}</span><span>${esc(t.ar)}</span>${['rev', 'upd', 'ok'].includes(kind(t)) ? `<span class="line">${badge(t)}</span>` : ''}</button>${status(t.id)}${star(t.id)}</li>`;
 const fold = s => s.toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
 const match = (t, q) => !q || fold(t.en + ' ' + t.ar + ' ' + t.d + ' ' + (t.alt || '') + ' ' + (t.old || '')).includes(fold(q.trim()));
@@ -161,7 +168,7 @@ function listsView() {
       ${l.auto ? '' : `<div class="two"><button class="btn ${l.ids.length ? 'alt' : ''}" data-a="pick">اختيار المصطلحات</button><button class="btn alt" data-a="name" data-id="${l.id}">الاسم والحذف</button></div>`}
       <ul class="rows terms">${l.ids.map(id => li(get(id))).join('')}</ul></div>`;
   }
-  return `<header><h1>قوائمي</h1></header><div class="pad"><ul class="rows">${S.lists.map(l => nav(listOf(l.id))).join('')}</ul><button class="btn" data-a="name">قائمة جديدة</button>
+  return `<header><h1>قوائمي</h1></header><div class="pad"><ul class="rows">${S.lists.map(l => nav(listOf(l.id))).join('')}</ul><button class="btn" data-a="name">قائمة جديدة</button>${testBtn('alt')}
     <h2>قوائم تلقائية</h2><ul class="rows">${Object.keys(AUTO).map(k => nav(listOf(k))).join('')}</ul></div>`;
 }
 const skin = () => S.skin || 'classic';
@@ -182,6 +189,7 @@ const setView = () => `<header><h1>الإعدادات</h1></header><div class="p
   <div class="set">${skinsView()}</div>
   <div class="set"><h3>عدد المصطلحات كل يوم</h3>${seg('n', [[5, 5], [10, 10], [15, 15]])}</div>
   <div class="set"><h3>وجه البطاقة</h3>${seg('front', [['en', 'الإنجليزي أولاً'], ['ar', 'العربي أولاً']])}</div>
+  <div class="set"><h3>صوت المكافأة</h3>${seg('sound', [['on', 'بصوت'], ['off', 'صامت']])}<p class="soft">تظهر المكافأة بعد كل 10 مصطلحات محفوظة.</p></div>
   <div class="set"><label class="f">مصدر بطاقات اليوم<select id="src"><option value="all">كل المصطلحات</option><option value="gov" ${S.src === 'gov' ? 'selected' : ''}>مصطلحات الحوكمة فقط</option><option value="up" ${S.src === 'up' ? 'selected' : ''}>القائمة المجمّعة</option><option value="fav" ${S.src === 'fav' ? 'selected' : ''}>المفضلة</option>${S.lists.map(l => `<option value="${l.id}" ${S.src === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label></div>
   <div class="set"><h3>إضافة مصطلحات</h3>${more() ? `<button class="btn" data-a="batch">إضافة ${more()} مصطلحاً جديداً</button>` : ''}<div class="two"><button class="btn alt" data-a="add">إضافة مصطلح</button><button class="btn alt" data-a="imp">استيراد Excel</button></div></div>
   ${installView()}<div class="set"><h3>نسخة احتياطية</h3><p class="soft">التقدّم والقوائم محفوظة في هذا الجهاز فقط. النسخة الاحتياطية تنقلها إلى جهاز آخر.</p><div class="two"><button class="btn alt" data-a="exp">تصدير</button><button class="btn alt" data-a="res">استعادة</button></div></div>
@@ -190,7 +198,7 @@ const setView = () => `<header><h1>الإعدادات</h1></header><div class="p
   <button class="btn bad" data-a="reset">مسح كل البيانات</button></div>`;
 
 function draw(top) {
-  if (tab === 'today' && !run?.day) startDay();
+  if (tab === 'today' && !run) startDay();
   const m = $('#view'), y = m.scrollTop;
   if (run) { const ids = run.ids; if (run.i < ids.length && !get(ids[run.i])) { run.ids = known(ids); run.i = Math.min(run.i, run.ids.length); } }
   m.innerHTML = run ? (run.i < run.ids.length ? cardView() : doneView()) : { lib: libView, lists: listsView, set: setView }[tab]();
@@ -269,12 +277,13 @@ const A = {
   open() { open = true; draw(); },
   ans(b) {
     const id = run.ids[run.i], r = b.dataset.r;
-    undo = { id, st: S.st[id], day: S.day?.ans[id], res: run.res[id] };
-    answer(id, r); run.res[id] = r; if (run.day) S.day.ans[id] = r; run.i++; open = false; save(); draw(1);
+    undo = { id, st: S.st[id], day: S.day?.ans[id] };
+    if (run.day) S.day.ans[id] = r;
+    answer(id, r); run.res[id] = r; run.i++; open = false; save(); draw(1);
   },
   undo() {
     if (undo.st) S.st[undo.id] = undo.st; else delete S.st[undo.id];
-    if (run.day) { if (undo.day) S.day.ans[undo.id] = undo.day; else delete S.day.ans[undo.id]; }
+    if (undo.day) S.day.ans[undo.id] = undo.day; else if (S.day) delete S.day.ans[undo.id];
     delete run.res[undo.id]; run.i--; open = true; undo = null; save(); draw(1);
   },
   redo() { startDay(true); draw(1); },
@@ -286,7 +295,7 @@ const A = {
   say(b) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(get(b.dataset.id).en.replace(/\(.*?\)/g, '')); u.lang = 'en-US'; u.rate = .9; speechSynthesis.speak(u); } catch { } },
   term(b) { termSheet(b.dataset.id); },
   okd(b) { setKind(b.dataset.id, 'ok'); },
-  mark(b) { const id = b.dataset.id; answer(id, b.dataset.r); if (S.day?.ans[id]) S.day.ans[id] = b.dataset.r; save(); draw(); termSheet(id); },
+  mark(b) { const id = b.dataset.id; const top = S.top; answer(id, b.dataset.r); save(); draw(); if (S.top === top) termSheet(id); },
   filt(b) { lib.f = b.dataset.k; draw(); },
   batch() { const n = more(); S.batches++; build(true); if (run?.day) run = null; save(); draw(1); toast(`أُضيف ${n} مصطلحاً جديداً`); },
   add(b) { formSheet(b.dataset.id); },
@@ -296,6 +305,7 @@ const A = {
   list(b) { page = { id: b.dataset.id }; draw(1); },
   up() { if (page.quick) page.quick = 0; else page = null; draw(1); },
   quick() { page.quick = 1; draw(1); },
+  test() { const ids = memorised(); for (let i = ids.length; i > 1;) { const j = Math.floor(Math.random() * i--); [ids[i], ids[j]] = [ids[j], ids[i]]; } run = { title: 'اختبار المحفوظ', ids, i: 0, res: {} }; open = false; undo = null; draw(1); },
   cards() { const l = listOf(page.id); run = { title: l.name, ids: l.ids, i: 0, res: {} }; open = false; undo = null; draw(1); },
   pick() { pq = ''; sheet('اختيار المصطلحات', `<div class="stack"><p class="soft" id="pn">${pickN()}</p><input type="search" id="pq" placeholder="بحث" aria-label="بحث"><div id="pr">${pickRows()}</div><button class="btn" data-a="close">تم</button></div>`); },
   name(b) {
