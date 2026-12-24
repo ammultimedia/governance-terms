@@ -58,6 +58,7 @@ header p{color:var(--on2);font-size:15px}
 .face .ar.sec,.face .en.sec{font-size:26px;color:var(--term,var(--act));margin-top:8px}
 .say{margin:2px auto 0;color:var(--soft);display:grid;place-items:center;min-width:48px}
 .ex{font:400 19px/1.55 var(--eng);text-align:left;direction:ltr;border-top:1px solid var(--line);padding-top:14px;margin-top:10px}
+.ex.exa{font:400 18px/1.75 var(--text);text-align:start;direction:rtl;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}
 mark{background:var(--mark);color:var(--onmark,var(--ink));font-weight:600;border-radius:3px;padding:1px 4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .exp{margin-top:12px;font-size:17px;line-height:1.8}
 .src{margin-top:12px;font-size:14px;line-height:1.6;color:var(--soft)}.src a{color:inherit;text-underline-offset:3px}

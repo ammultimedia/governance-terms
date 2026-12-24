@@ -28,7 +28,7 @@ function clean(o) {
   const f = fresh(), strs = a => Array.isArray(a) ? [...new Set(a.filter(x => typeof x === 'string'))] : [];
   f.n = [5, 10, 15].includes(o.n) ? o.n : 5; f.front = o.front === 'ar' ? 'ar' : 'en';
   f.skin = Object.hasOwn(SKINS, o.skin) ? o.skin : ''; f.mode = o.mode === 'day' || o.mode === 'night' ? o.mode : ''; f.src = typeof o.src === 'string' ? o.src : 'all'; f.batches = Math.min(MAXB, Math.max(1, o.batches | 0)); f.fav = strs(o.fav);
-  if (Array.isArray(o.custom)) f.custom = o.custom.filter(t => t && t.en && t.ar && /^[\w-]+$/.test(t.id)).map(t => ({ id: t.id, c: 'mine', en: String(t.en), ar: String(t.ar), ex: String(t.ex || ''), d: String(t.d || ''), s: '', a: String(t.a || '') }));
+  if (Array.isArray(o.custom)) f.custom = o.custom.filter(t => t && t.en && t.ar && /^[\w-]+$/.test(t.id)).map(t => ({ id: t.id, c: 'mine', en: String(t.en), ar: String(t.ar), ex: String(t.ex || ''), xa: String(t.xa || ''), d: String(t.d || ''), s: '', a: String(t.a || '') }));
   if (Array.isArray(o.lists)) f.lists = o.lists.filter(l => l && /^[\w-]+$/.test(l.id)).map(l => ({ id: l.id, name: String(l.name || 'قائمة'), ids: strs(l.ids) }));
   for (const [id, x] of Object.entries(o.st || {})) if (x && (x.s === 'm' || x.s === 'l')) f.st[id] = { s: x.s };
   for (const [id, k] of Object.entries(o.mark || {})) if (Object.hasOwn(KIND, k)) f.mark[id] = k;
@@ -94,13 +94,14 @@ const P = {
 };
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const star = id => `<button class="star" data-a="fav" data-id="${id}" aria-pressed="${S.fav.includes(id)}" aria-label="المفضلة">${ico('star')}</button>`;
-function sentence(t) {
-  if (!t.ex) return '';
-  let h = esc(t.ex);
-  if (/\*\*.+\*\*/.test(h)) h = h.replace(/\*\*(.+?)\*\*/g, '<mark>$1</mark>');
-  else { const w = t.en.replace(/\(.*?\)/g, '').trim(), i = w ? t.ex.toLowerCase().indexOf(w.toLowerCase()) : -1; if (i >= 0) h = esc(t.ex.slice(0, i)) + '<mark>' + esc(t.ex.slice(i, i + w.length)) + '</mark>' + esc(t.ex.slice(i + w.length)); }
-  return `<p class="ex" lang="en">${h}</p>`;
+/* يظلّل المصطلح داخل الجملة: بين ** إن وُجدت، وإلا بالبحث عنه */
+function marked(text, word) {
+  if (/\*\*.+\*\*/.test(text)) return esc(text).replace(/\*\*(.+?)\*\*/g, '<mark>$1</mark>');
+  const i = word ? text.toLowerCase().indexOf(word.toLowerCase()) : -1;
+  return i < 0 ? esc(text) : esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + word.length)) + '</mark>' + esc(text.slice(i + word.length));
 }
+const sentence = t => t.ex ? `<p class="ex" lang="en">${marked(t.ex, t.en.replace(/\(.*?\)/g, '').trim())}</p>` : '';
+const sentenceAr = t => t.xa ? `<p class="ex exa">${marked(t.xa, t.ar)}</p>` : '';
 function source(t) {
   const s = SOURCES[t.s], iso = s && /^[A-Z]/.test(s.name) ? `<bdi>${s.name}</bdi>` : s?.name;
   return (s ? `<p class="src">المصدر: <a href="${s.url}" target="_blank" rel="noopener">${iso}</a>، ${t.a}` : t.a ? `<p class="src">المصدر: ${esc(t.a)}` : '<p class="src">') + (t.n ? '<br>الترجمة العربية شائعة، وليست من نص سعودي رسمي.' : '') + '</p>';
@@ -124,8 +125,8 @@ function cardView() {
   return `<div class="today"><header><div class="top"><div><h1>${esc(run.title || (run.redo ? 'تكرار اليوم' : 'مصطلحات اليوم'))}</h1></div>
     ${run.day ? '' : `<button data-a="quit" aria-label="إغلاق">${ico('x')}</button>`}</div><p>${run.i + 1} من ${run.ids.length}</p>${bar}</header>${tipView()}
   <section class="card"><div class="top">${status(id)}<span class="top">${undo ? `<button data-a="undo" aria-label="تراجع عن آخر إجابة">${ico('undo')}</button>` : ''}${star(id)}</span></div>
-    <div class="spread"><div class="leaf"><div class="face">${first === 'en' ? en(t) + say(t) : ar(t)}</div>${first === 'en' ? sentence(t) : ''}</div>
-    <div class="leaf ${open ? 'reveal' : 'shut'}">${open ? `<div class="face">${first === 'en' ? ar(t, 'sec') : en(t, 'sec') + say(t)}</div>${first === 'en' ? '' : sentence(t)}${expl(t)}${source(t)}<p class="src">${badge(t)}${kind(t) === 'rev' ? ' ' + esc(why(t)) : ''}</p>` : '<p class="soft">المعنى مخفي</p>'}</div></div></section>
+    <div class="spread"><div class="leaf"><div class="face">${first === 'en' ? en(t) + say(t) : ar(t)}</div>${first === 'en' ? sentence(t) : sentenceAr(t)}</div>
+    <div class="leaf ${open ? 'reveal' : 'shut'}">${open ? `<div class="face">${first === 'en' ? ar(t, 'sec') : en(t, 'sec') + say(t)}</div>${first === 'en' ? sentenceAr(t) : sentence(t)}${expl(t)}${source(t)}<p class="src">${badge(t)}${kind(t) === 'rev' ? ' ' + esc(why(t)) : ''}</p>` : '<p class="soft">المعنى مخفي</p>'}</div></div></section>
   <div class="acts">${open ? `<div class="two"><button class="btn alt" data-a="ans" data-r="r">كرّرها</button><button class="btn" data-a="ans" data-r="m">حفظتها</button></div>` : `<button class="btn" data-a="open">إظهار المعنى</button>`}</div></div>`;
 }
 function doneView() {
@@ -212,7 +213,7 @@ const ask = (title, text, yes, a) => sheet(title, `<div class="stack"><p>${text}
 
 function termSheet(id) {
   const t = get(id), m = isM(id);
-  sheet(esc(CATS[t.c] || ''), `<div class="face">${en(t)}${say(t)}${ar(t, 'sec')}</div>${sentence(t)}${expl(t)}${source(t)}
+  sheet(esc(CATS[t.c] || ''), `<div class="face">${en(t)}${say(t)}${ar(t, 'sec')}</div>${sentence(t)}${sentenceAr(t)}${expl(t)}${source(t)}
    <div class="state"><p>${badge(t)} <span class="soft">${esc(why(t))}</span></p>${kind(t) === 'rev' ? `<button class="btn alt" data-a="okd" data-id="${id}">تمت مراجعته</button>` : ''}
     <label class="f">تغيير الحالة<select data-kind="${id}">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${kind(t) === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></label></div>
    <div class="stack" style="margin-top:18px"><div class="two"><button class="btn ${m ? 'alt' : ''}" data-a="mark" data-id="${id}" data-r="${m ? 'r' : 'm'}">${m ? 'إعادة للتكرار' : 'حفظتها'}</button><button class="btn alt" data-a="fav2" data-id="${id}">${S.fav.includes(id) ? 'إزالة من المفضلة' : 'إلى المفضلة'}</button></div>
@@ -220,9 +221,9 @@ function termSheet(id) {
    ${t.c === 'mine' ? `<div class="two"><button class="btn alt" data-a="add" data-id="${id}">تعديل</button><button class="btn bad" data-a="del" data-id="${id}">حذف</button></div>` : ''}</div>`);
 }
 function formSheet(id) {
-  const t = id ? get(id) : { en: '', ar: '', ex: '', d: '', a: '' };
+  const t = id ? get(id) : { en: '', ar: '', ex: '', xa: '', d: '', a: '' };
   sheet(id ? 'تعديل المصطلح' : 'إضافة مصطلح', `<form id="tf" data-id="${id || ''}"><label class="f">المصطلح بالإنجليزي<input name="en" lang="en" dir="ltr" required maxlength="120" autocapitalize="sentences" value="${esc(t.en)}"></label>
-   <label class="f">المصطلح بالعربي<input name="ar" required maxlength="120" value="${esc(t.ar)}"></label><label class="f">جملة مثال بالإنجليزي (اختياري)<textarea name="ex" lang="en" dir="ltr" maxlength="600">${esc(t.ex)}</textarea></label>
+   <label class="f">المصطلح بالعربي<input name="ar" required maxlength="120" value="${esc(t.ar)}"></label><label class="f">جملة مثال بالإنجليزي (اختياري)<textarea name="ex" lang="en" dir="ltr" maxlength="600">${esc(t.ex)}</textarea></label><label class="f">ترجمة الجملة بالعربي (اختياري)<textarea name="xa" maxlength="600">${esc(t.xa)}</textarea></label>
    <label class="f">الشرح بالعربي (اختياري)<textarea name="d" maxlength="1500">${esc(t.d)}</textarea></label><label class="f">المصدر (اختياري)<input name="a" maxlength="200" value="${esc(t.a)}"></label><button class="btn">حفظ</button></form>`);
 }
 let pq = '';

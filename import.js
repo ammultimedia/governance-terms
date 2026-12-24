@@ -4,6 +4,7 @@ const Importer = (() => {
     en: ['english', 'english term', 'term', 'term (english)', 'en', 'المصطلح بالإنجليزي', 'المصطلح بالانجليزي', 'المصطلح بالإنجليزية', 'المصطلح بالانجليزية', 'الإنجليزي', 'الانجليزي'],
     ar: ['arabic', 'arabic term', 'term (arabic)', 'ar', 'المصطلح بالعربي', 'المصطلح بالعربية', 'العربي', 'الترجمة'],
     ex: ['example', 'example sentence', 'sentence', 'المثال', 'مثال', 'الجملة', 'جملة المثال', 'المثال بالإنجليزي'],
+    xa: ['example (arabic)', 'arabic example', 'example translation', 'sentence translation', 'ترجمة المثال', 'ترجمة الجملة', 'المثال بالعربي', 'الجملة بالعربي'],
     d: ['explanation', 'definition', 'الشرح', 'الشرح بالعربي', 'التعريف', 'المعنى'],
     a: ['source', 'reference', 'المصدر', 'المرجع']
   };
