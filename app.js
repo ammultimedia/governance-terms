@@ -84,7 +84,7 @@ const P = {
   today: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/>', lib: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   lists: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>', set: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   star: '<path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/>', say: '<path d="M4 10v4h3l5 4V6L7 10zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
-  x: '<path d="m6 6 12 12M18 6 6 18"/>', go: '<path d="m14 6-6 6 6 6"/>', drop: '<path d="M12 3.5c3.6 4.2 6 7.2 6 10.2a6 6 0 0 1-12 0c0-3 2.4-6 6-10.2z"/><path d="M9 14a3 3 0 0 0 3 3"/>', share: '<path d="M12 15V3.5M8 7l4-3.5L16 7M7.5 10.5H6V20h12v-9.5h-1.5"/>', back: '<path d="m10 6 6 6-6 6"/>', undo: '<path d="M9 7 5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/>'
+  x: '<path d="m6 6 12 12M18 6 6 18"/>', go: '<path d="m14 6-6 6 6 6"/>', share: '<path d="M12 15V3.5M8 7l4-3.5L16 7M7.5 10.5H6V20h12v-9.5h-1.5"/>', back: '<path d="m10 6 6 6-6 6"/>', undo: '<path d="M9 7 5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/>'
 };
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const star = id => `<button class="star" data-a="fav" data-id="${id}" aria-pressed="${S.fav.includes(id)}" aria-label="المفضلة">${ico('star')}</button>`;
@@ -112,12 +112,11 @@ const installView = () => installed || window.claude ? '' : `<div class="set"><h
   <p class="soft"><b>آيفون وآيباد:</b> زر المشاركة في Safari (قد يكون داخل زر ⋯)، ثم «إضافة إلى الشاشة الرئيسية».<br><b>أندرويد:</b> قائمة المتصفح ⋮، ثم «إضافة إلى الشاشة الرئيسية».</p>
   <p class="soft">على آيفون وآيباد، تقدّم الأيقونة منفصل عن تقدّم المتصفح. لنقل تقدّم سابق: تصدير من المتصفح، ثم استعادة داخل الأيقونة.</p></div>`;
 
-const palette = `<button class="hue" data-a="skins" aria-label="تغيير الألوان">${ico('drop')}الألوان</button>`;
 function cardView() {
   const id = run.ids[run.i], t = get(id), first = S.front;
   const bar = run.ids.length > 30 ? '' : `<div class="bar" aria-hidden="true">${run.ids.map((x, i) => `<i class="${run.res[x] || (i === run.i ? 'now' : '')}"></i>`).join('')}</div>`;
   return `<div class="today"><header><div class="top"><div><h1>${esc(run.title || (run.redo ? 'تكرار اليوم' : 'مصطلحات اليوم'))}</h1></div>
-    ${run.day ? palette : `<button data-a="quit" aria-label="إغلاق">${ico('x')}</button>`}</div><p>${run.i + 1} من ${run.ids.length}</p>${bar}</header>${tipView()}
+    ${run.day ? '' : `<button data-a="quit" aria-label="إغلاق">${ico('x')}</button>`}</div><p>${run.i + 1} من ${run.ids.length}</p>${bar}</header>${tipView()}
   <section class="card"><div class="top">${status(id)}<span class="top">${undo ? `<button data-a="undo" aria-label="تراجع عن آخر إجابة">${ico('undo')}</button>` : ''}${star(id)}</span></div>
     <div class="spread"><div class="leaf"><div class="face">${first === 'en' ? en(t) + say(t) : ar(t)}</div>${first === 'en' ? sentence(t) : ''}</div>
     <div class="leaf ${open ? 'reveal' : 'shut'}">${open ? `<div class="face">${first === 'en' ? ar(t, 'sec') : en(t, 'sec') + say(t)}</div>${first === 'en' ? '' : sentence(t)}${expl(t)}${source(t)}<p class="src">${badge(t)}${kind(t) === 'rev' ? ' ' + esc(why(t)) : ''}</p>` : '<p class="soft">المعنى مخفي</p>'}</div></div></section>
@@ -133,7 +132,7 @@ function doneView() {
   const left = pool().some(id => !S.day.ids.includes(id) && (!isM(id) || S.st[id].due <= day())), full = m === all.length;
   const none = !S.day.ids.length;
   const msg = none ? (S.src !== 'all' && !pool().length ? 'القائمة المختارة لليوم فارغة. يمكن إضافة مصطلحات إليها أو تغيير المصدر من الإعدادات.' : 'لا توجد بطاقات مستحقة اليوم.') : r ? `بقي للتكرار: ${nTerms(r)}. ستظهر حتى تُحفظ.` : 'كل بطاقات اليوم محفوظة. ستعود للمراجعة بعد أسبوع.';
-  return `<div class="today"><header><div class="top"><h1>مصطلحات اليوم</h1>${palette}</div><p>${none ? '' : 'انتهت بطاقات اليوم'}</p></header><section class="card"><div class="done"><b>${m}</b><h2>${full ? 'اكتمل حفظ كل المصطلحات' : `محفوظ من أصل ${all.length}`}</h2><div class="meter"><i style="width:${m / all.length * 100}%"></i></div><p class="soft">${msg}</p></div></section>
+  return `<div class="today"><header><div class="top"><h1>مصطلحات اليوم</h1></div><p>${none ? '' : 'انتهت بطاقات اليوم'}</p></header><section class="card"><div class="done"><b>${m}</b><h2>${full ? 'اكتمل حفظ كل المصطلحات' : `محفوظ من أصل ${all.length}`}</h2><div class="meter"><i style="width:${m / all.length * 100}%"></i></div><p class="soft">${msg}</p></div></section>
     <div class="acts pad">${r ? '<button class="btn" data-a="redo">مراجعة المكررة الآن</button>' : ''}${left ? `<button class="btn ${r ? 'alt' : ''}" data-a="extra">${S.n} بطاقات إضافية</button>`.replace('15 بطاقات', '15 بطاقة') : ''}${!left && S.src === 'all' && more() ? `<button class="btn ${r ? 'alt' : ''}" data-a="batch">إضافة ${more()} مصطلحاً جديداً</button>` : ''}</div></div>`;
 }
 const li = t => `<li><button class="row" data-a="term" data-id="${t.id}"><span lang="en">${esc(t.en)}</span><span>${esc(t.ar)}</span>${['rev', 'upd', 'ok'].includes(kind(t)) ? `<span class="line">${badge(t)}</span>` : ''}</button>${status(t.id)}${star(t.id)}</li>`;
@@ -174,11 +173,11 @@ function paint() {
   h.dataset.skin = variant(skin());
   $('meta[name=theme-color]').content = getComputedStyle(h).getPropertyValue('--strip').trim();
 }
-const skinsView = () => `<div class="skins">${Object.entries(SKINS).map(([k, v]) => `<button data-a="skin" data-k="${k}" data-skin="${variant(k)}" aria-pressed="${skin() === k}"><i aria-hidden="true"><b><u></u><u></u><u></u></b></i>${v}</button>`).join('')}</div>
+const skinsView = () => `<div class="dots" role="group" aria-label="اختيار الثيم">${Object.entries(SKINS).map(([k, v]) => `<button data-a="skin" data-k="${k}" aria-label="${v}" aria-pressed="${skin() === k}"></button>`).join('')}</div>
   <div class="mode"><div class="seg">${[['day', 'نهاري'], ['night', 'ليلي'], ['', 'تلقائي']].map(([k, v]) => `<button data-a="mode" data-k="${k}" aria-pressed="${S.mode === k}">${v}</button>`).join('')}</div>${S.mode ? '' : '<p class="soft">تلقائي: يتبع وضع الجهاز.</p>'}</div>`;
 const seg = (k, o) => `<div class="seg">${o.map(([v, t]) => `<button data-a="opt" data-k="${k}" data-v="${v}" aria-pressed="${String(S[k]) === String(v)}">${t}</button>`).join('')}</div>`;
 const setView = () => `<header><h1>الإعدادات</h1></header><div class="pad">${stored ? '' : '<p class="tag l">تعذّر الحفظ في هذا المتصفح. لن يُحفظ التقدّم بعد الإغلاق.</p>'}
-  <div class="set"><h3>الألوان</h3>${skinsView()}</div>
+  <div class="set"><h3>اختيار الثيم</h3>${skinsView()}</div>
   <div class="set"><h3>عدد المصطلحات كل يوم</h3>${seg('n', [[5, 5], [10, 10], [15, 15]])}</div>
   <div class="set"><h3>وجه البطاقة</h3>${seg('front', [['en', 'الإنجليزي أولاً'], ['ar', 'العربي أولاً']])}</div>
   <div class="set"><label class="f">مصدر بطاقات اليوم<select id="src"><option value="all">كل المصطلحات</option><option value="gov" ${S.src === 'gov' ? 'selected' : ''}>مصطلحات الحوكمة فقط</option><option value="up" ${S.src === 'up' ? 'selected' : ''}>القائمة المجمّعة</option><option value="fav" ${S.src === 'fav' ? 'selected' : ''}>المفضلة</option>${S.lists.map(l => `<option value="${l.id}" ${S.src === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label></div>
@@ -262,9 +261,8 @@ const setKind = (id, k) => { delete S.mark[id]; if (kind(get(id)) !== k) S.mark[
 /* ---------- الأوامر ---------- */
 const A = {
   tab(b) { tab = b.dataset.k; run = null; page = null; draw(1); },
-  skins() { sheet('ألوان التطبيق', skinsView()); },
-  skin(b) { S.skin = b.dataset.k; save(); paint(); draw(); if ($('#sheet').open) A.skins(); },
-  mode(b) { S.mode = b.dataset.k; save(); paint(); draw(); if ($('#sheet').open) A.skins(); },
+  skin(b) { S.skin = b.dataset.k; save(); paint(); draw(); },
+  mode(b) { S.mode = b.dataset.k; save(); paint(); draw(); },
   tip() { tip = false; try { localStorage.setItem(TIP, '1'); } catch { } draw(); },
   open() { open = true; draw(); },
   ans(b) {
